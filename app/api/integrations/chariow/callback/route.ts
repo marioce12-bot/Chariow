@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { ChariowMcpClient } from "@/lib/chariow/mcp-client";
 import { CHARIOW_MCP_URL } from "@/lib/chariow/types";
+import { validateChariowRedirectUri } from "@/lib/chariow/oauth";
 import { invalidateUserStoreList } from "@/lib/shop/cache";
 import { updateBrevoContact } from "@/lib/email";
 
@@ -26,11 +27,12 @@ export async function GET(request: Request) {
   const oauthError = url.searchParams.get("error");
   const oauthErrorDescription = url.searchParams.get("error_description");
 
-  const redirectUri = process.env.CHARIOW_OAUTH_REDIRECT_URI;
-  if (!redirectUri) {
-    console.error("Chariow OAuth production variables are missing");
+  const redirectValidation = validateChariowRedirectUri(process.env.CHARIOW_OAUTH_REDIRECT_URI);
+  if ("error" in redirectValidation) {
+    console.error("Invalid CHARIOW_OAUTH_REDIRECT_URI", { reason: redirectValidation.error });
     return redirectToDashboard("chariow=failed");
   }
+  const redirectUri = redirectValidation.redirectUri;
 
   if (!state) {
     return redirectToDashboard("chariow=failed");
