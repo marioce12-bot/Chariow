@@ -5,12 +5,18 @@ import { useI18n } from "@/lib/i18n/i18n";
 
 const STATUS_COOKIE = "vendeo_chariow_status";
 
-type Status = "unavailable" | "expired";
+type Status = "unavailable" | "refused" | "expired";
+type NoticeMessage = { title: string; text: string; action: string };
 
-const MESSAGES: Record<Status, { title: string; text: string; action: string }> = {
+const MESSAGES_FR: Record<Status, NoticeMessage> = {
   unavailable: {
-    title: "Chariow ne répond pas pour le moment",
-    text: "Tes produits et tes chiffres ne peuvent pas s'afficher tant que Chariow est indisponible. Ce n'est pas un problème de ton compte.",
+    title: "Chariow est injoignable",
+    text: "Chariow ne répond pas pour le moment. Réessaie dans quelques minutes. L’état précédent de ta boutique a été conservé.",
+    action: "Réessayer",
+  },
+  refused: {
+    title: "La connexion Chariow est momentanément refusée, nous sommes prévenus",
+    text: "Réessaie dans quelques minutes. L’état précédent de ta boutique a été conservé.",
     action: "Réessayer",
   },
   expired: {
@@ -19,6 +25,28 @@ const MESSAGES: Record<Status, { title: string; text: string; action: string }> 
     action: "Reconnecter",
   },
 };
+
+const MESSAGES_EN: Record<Status, NoticeMessage> = {
+  unavailable: {
+    title: "Chariow cannot be reached",
+    text: "Chariow is not responding right now. Try again in a few minutes. Your store's previous state has been preserved.",
+    action: "Try again",
+  },
+  refused: {
+    title: "The Chariow connection was temporarily refused; we have been notified",
+    text: "Try again in a few minutes. Your store's previous state has been preserved.",
+    action: "Try again",
+  },
+  expired: {
+    title: "Your Chariow connection has expired",
+    text: "Reconnect your store to restore your products and figures.",
+    action: "Reconnect",
+  },
+};
+
+export function getChariowNoticeMessage(status: Status, locale: string): NoticeMessage {
+  return locale === "en" ? MESSAGES_EN[status] : MESSAGES_FR[status];
+}
 
 type StoreRow = { id: string; platform?: string; connection_status?: string };
 
@@ -34,11 +62,11 @@ function clearStatusCookie() {
 function readStatus(): Status | null {
   const raw = document.cookie.split("; ").find((part) => part.startsWith(`${STATUS_COOKIE}=`));
   const value = raw?.split("=")[1];
-  return value === "unavailable" || value === "expired" ? value : null;
+  return value === "unavailable" || value === "refused" || value === "expired" ? value : null;
 }
 
-// Bandeau affiché quand /api/analytics ou /connect signale (via cookie) que Chariow est en
-// panne ou que la connexion a expiré. Avant, l'accueil restait simplement vide.
+// Bandeau affiché quand /api/analytics ou /connect signale que Chariow est indisponible,
+// qu'une autorisation a été refusée ou que la connexion a expiré.
 export default function ChariowStatusNotice() {
   const { locale, t } = useI18n();
   const w = (key: string) => t(`workspaceExtra.${key}`);
@@ -109,7 +137,7 @@ export default function ChariowStatusNotice() {
         return;
       }
       if (ping.status === 502 || ping.status === 503) {
-        setInfo(en ? "Chariow is still unavailable. Try again in a few minutes." : "Chariow ne répond toujours pas. Réessaie dans quelques minutes.");
+        setInfo(en ? "Chariow cannot be reached right now. Try again in a few minutes." : "Chariow est injoignable. Réessaie dans quelques minutes.");
         return;
       }
       const storesResponse = await fetch("/api/stores", { cache: "no-store" });
@@ -128,10 +156,7 @@ export default function ChariowStatusNotice() {
   }
 
   if (!status || dismissed === status) return null;
-  const message = en ? {
-    unavailable: { title: "Chariow is temporarily unavailable", text: "Your products and figures cannot be displayed while Chariow is unavailable. This is not a problem with your account.", action: "Try again" },
-    expired: { title: "Your Chariow connection has expired", text: "Reconnect your store to restore your products and figures.", action: "Reconnect" },
-  }[status] : MESSAGES[status];
+  const message = getChariowNoticeMessage(status, locale);
 
   return (
     <div

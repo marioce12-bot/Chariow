@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { encryptSecret } from "@/lib/crypto";
+import { validateChariowRedirectUri } from "@/lib/chariow/oauth";
 import { CHARIOW_MCP_URL } from "@/lib/chariow/types";
 import { resolveUserMaxStores } from "@/lib/plans";
 import crypto from "node:crypto";
@@ -25,11 +26,53 @@ function generatePkce() {
   return { codeVerifier, codeChallenge };
 }
 
+function redactRegistrationBody(value: unknown, key = ""): unknown {
+  if (/(secret|token|password|authorization|api.?key|private[_-]?key|credential)/i.test(key)) {
+    return "[redacted]";
+  }
+  if (Array.isArray(value)) return value.map((item) => redactRegistrationBody(item));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([childKey, childValue]) => [
+        childKey,
+        redactRegistrationBody(childValue, childKey),
+      ]),
+    );
+  }
+  if (typeof value === "string") {
+    return value
+      .replace(/\bBearer\s+[^\s"']+/gi, "Bearer [redacted]")
+      .replace(/\b(client[_-]?secret|access[_-]?token|refresh[_-]?token|api[_-]?key|password)(\s*[:=]\s*)[^,\s"']+/gi, "$1$2[redacted]");
+  }
+  return value;
+}
+
+function parseRegistrationBody(bodyText: string): unknown {
+  if (!bodyText) return {};
+  try {
+    return JSON.parse(bodyText);
+  } catch {
+    return bodyText;
+  }
+}
+
+function getRegistrationClientId(body: unknown): string | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const clientId = (body as Record<string, unknown>).client_id;
+  return typeof clientId === "string" && clientId.trim() ? clientId.trim() : null;
+}
+
 export async function GET(request: Request) {
+  const redirectValidation = validateChariowRedirectUri(process.env.CHARIOW_OAUTH_REDIRECT_URI);
+  if ("error" in redirectValidation) {
+    console.error("Invalid CHARIOW_OAUTH_REDIRECT_URI", { reason: redirectValidation.error });
+    return NextResponse.json({ error: "Configuration OAuth Chariow invalide" }, { status: 500 });
+  }
+  const redirectUri = redirectValidation.redirectUri;
+
   const { supabase, user, response } = await requireUser({ allowUnsubscribed: true });
   if (!user) return response;
 
-  const redirectUri = process.env.CHARIOW_OAUTH_REDIRECT_URI;
   const requestedStoreId = new URL(request.url).searchParams.get("store_id");
   let existing: { id: string } | null = null;
 
@@ -46,10 +89,7 @@ export async function GET(request: Request) {
     existing = data;
     if (!existing) return NextResponse.json({ error: "Boutique Chariow introuvable" }, { status: 404 });
   } else {
-    // Sans store_id : on réutilise une boutique Chariow déjà présente mais pas connectée
-    // (déconnectée, expirée, en échec) au lieu d'en créer une nouvelle à chaque tentative.
-    // Avant, chaque essai raté (Chariow indisponible) laissait une boutique « Chariow boutique »
-    // en plus, ce qui faussait la boutique affichée et pouvait bloquer sur la limite du plan.
+    // Reuse a non-connected store instead of creating a new row for every attempt.
     const { data: reusable } = await supabase
       .from("stores")
       .select("id")
@@ -76,29 +116,72 @@ export async function GET(request: Request) {
     }
   }
 
-  if (!redirectUri) {
-    return NextResponse.json({ error: "Chariow OAuth n'est pas configuré" }, { status: 500 });
+  let registerResponse: Response | null = null;
+  let registrationBody: unknown = {};
+  let dynamicClientId: string | null = null;
+  try {
+    registerResponse = await fetch("https://mcp.chariow.com/public/oauth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        client_name: "Vendeo",
+        application_type: "web",
+        redirect_uris: [redirectUri],
+        grant_types: ["authorization_code"],
+        response_types: ["code"],
+        scopes: ["store:mcp"],
+        token_endpoint_auth_method: "none",
+      }),
+      cache: "no-store",
+      // Sans délai maximum, une panne de Chariow pouvait laisser la requête pendre.
+      signal: AbortSignal.timeout(15_000),
+    });
+    const responseBodyText = await registerResponse.text();
+    registrationBody = parseRegistrationBody(responseBodyText);
+    dynamicClientId = getRegistrationClientId(registrationBody);
+
+    if (!registerResponse.ok || !dynamicClientId) {
+      console.error("Chariow OAuth dynamic registration failed", {
+        status: registerResponse.status,
+        redirect_uri: redirectUri,
+        response_body: redactRegistrationBody(registrationBody),
+      });
+    }
+  } catch (registerError) {
+    console.error("Chariow OAuth dynamic registration unreachable", {
+      redirect_uri: redirectUri,
+      error: registerError instanceof Error ? registerError.message : String(registerError),
+    });
   }
 
-  // Si une boutique existante est réutilisable (store_id fourni, ou boutique non connectée), on la
-  // réutilise. Sinon on crée une nouvelle boutique (tant que le plan le permet).
-  let storeId: string;
+  const staticClientId = process.env.CHARIOW_OAUTH_CLIENT_ID?.trim() || null;
+  const acceptedDynamicClientId = registerResponse?.ok ? dynamicClientId : null;
+  const oauthClientId = acceptedDynamicClientId ?? staticClientId;
+  if (!acceptedDynamicClientId && staticClientId) {
+    console.warn("Chariow OAuth using static client fallback", {
+      status: registerResponse?.status ?? null,
+      redirect_uri: redirectUri,
+    });
+  }
+
+  if (!oauthClientId) {
+    const status = registerResponse && registerResponse.status >= 400 && registerResponse.status < 500
+      ? "refused"
+      : "unavailable";
+    const failed = NextResponse.redirect(new URL("/dashboard?chariow=failed", request.url));
+    failed.cookies.set(STATUS_COOKIE, status, { path: "/", maxAge: 15 * 60, sameSite: "lax" });
+    return failed;
+  }
+
+  const state = base64UrlEncode(crypto.randomBytes(32));
+  const { codeVerifier, codeChallenge } = generatePkce();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+  // Do not change an existing store's state until registration has succeeded or the static
+  // client fallback is selected. A registration rejection must leave a working connection alone.
+  let storeId = existing?.id ?? null;
   let createdNew = false;
-  if (existing?.id) {
-    storeId = existing.id;
-    const { error: upErr } = await supabase
-      .from("stores")
-      .update({
-        is_active: true,
-        connection_status: "pending",
-        connection_error: null,
-        mcp_url: CHARIOW_MCP_URL,
-      })
-      .eq("id", storeId)
-      .eq("user_id", user.id);
-    if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 });
-    invalidateUserStoreList(user.id);
-  } else {
+  if (!storeId) {
     const { data: created, error: createErr } = await supabase
       .from("stores")
       .insert({
@@ -112,50 +195,11 @@ export async function GET(request: Request) {
       })
       .select("id")
       .single();
-    if (createErr) return NextResponse.json({ error: createErr.message }, { status: 500 });
+    if (createErr || !created?.id) {
+      return NextResponse.json({ error: createErr?.message ?? "Impossible de préparer la boutique Chariow" }, { status: 500 });
+    }
     storeId = created.id;
     createdNew = true;
-    invalidateUserStoreList(user.id);
-  }
-
-  const state = base64UrlEncode(crypto.randomBytes(32));
-  const { codeVerifier, codeChallenge } = generatePkce();
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-
-  let registerResponse: Response | null = null;
-  let registration: Record<string, unknown> = {};
-  try {
-    registerResponse = await fetch("https://mcp.chariow.com/public/oauth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        client_name: "Vendeo",
-        redirect_uris: [redirectUri],
-        grant_types: ["authorization_code"],
-        response_types: ["code"],
-        scopes: ["store:mcp"],
-        token_endpoint_auth_method: "none",
-      }),
-      cache: "no-store",
-      // Sans délai maximum, une panne de Chariow pouvait laisser la requête pendre.
-      signal: AbortSignal.timeout(15_000),
-    });
-    registration = await registerResponse.json().catch(() => ({}));
-  } catch (registerError) {
-    console.error("Chariow OAuth dynamic registration unreachable", registerError instanceof Error ? registerError.message : String(registerError));
-  }
-  const oauthClientId = typeof registration.client_id === "string" ? registration.client_id : null;
-  if (!registerResponse?.ok || !oauthClientId) {
-    const failure = { connection_status: "failed", connection_error: "Chariow ne répond pas pour le moment. Réessaie dans quelques minutes." };
-    // Une boutique créée uniquement pour cette tentative est désactivée pour ne pas laisser de doublon ;
-    // une boutique déjà existante reste en place, simplement marquée en échec.
-    await supabase.from("stores").update(createdNew ? { ...failure, is_active: false } : failure).eq("id", storeId).eq("user_id", user.id);
-    invalidateUserStoreList(user.id);
-    console.error("Chariow OAuth dynamic registration failed", registerResponse?.status ?? "no response", registration.error ?? "missing client_id");
-    // On renvoie l'utilisateur sur le dashboard (au lieu d'une page JSON brute) ; le bandeau explique la panne.
-    const failed = NextResponse.redirect(new URL("/dashboard?chariow=failed", request.url));
-    failed.cookies.set(STATUS_COOKIE, "unavailable", { path: "/", maxAge: 15 * 60, sameSite: "lax" });
-    return failed;
   }
 
   const { error: attemptErr } = await supabase.from("oauth_connection_attempts").insert({
@@ -168,11 +212,30 @@ export async function GET(request: Request) {
     expires_at: expiresAt.toISOString(),
   });
   if (attemptErr) {
-    const failure = { connection_status: "failed", connection_error: "Impossible de préparer la connexion Chariow" };
-    await supabase.from("stores").update(createdNew ? { ...failure, is_active: false } : failure).eq("id", storeId).eq("user_id", user.id);
-    invalidateUserStoreList(user.id);
+    if (createdNew && storeId) {
+      await supabase.from("stores").delete().eq("id", storeId).eq("user_id", user.id);
+      invalidateUserStoreList(user.id);
+    }
     return NextResponse.json({ error: "Impossible de préparer la connexion Chariow" }, { status: 500 });
   }
+
+  if (!createdNew && storeId) {
+    const { error: upErr } = await supabase
+      .from("stores")
+      .update({
+        is_active: true,
+        connection_status: "pending",
+        connection_error: null,
+        mcp_url: CHARIOW_MCP_URL,
+      })
+      .eq("id", storeId)
+      .eq("user_id", user.id);
+    if (upErr) {
+      await supabase.from("oauth_connection_attempts").delete().eq("state", state).eq("user_id", user.id);
+      return NextResponse.json({ error: upErr.message }, { status: 500 });
+    }
+  }
+  invalidateUserStoreList(user.id);
 
   const url = new URL("https://mcp.chariow.com/public/oauth/authorize");
   url.searchParams.set("response_type", "code");
@@ -183,5 +246,7 @@ export async function GET(request: Request) {
   url.searchParams.set("code_challenge", codeChallenge);
   url.searchParams.set("code_challenge_method", "S256");
 
-  return NextResponse.redirect(url);
+  const authorizationResponse = NextResponse.redirect(url);
+  authorizationResponse.cookies.set(STATUS_COOKIE, "", { path: "/", maxAge: 0, sameSite: "lax" });
+  return authorizationResponse;
 }
