@@ -2,6 +2,7 @@ import type { Locale } from "./locales";
 import { translations } from "./translations";
 import { uiTranslations } from "./ui";
 import { featureTranslations } from "./features";
+import { maintenanceTranslations } from "./maintenance-copy";
 
 export type TranslationVariables = Record<string, string | number>;
 
@@ -18,6 +19,7 @@ function getText(dict: Record<string, unknown>, key: string): string | undefined
 export function translate(locale: Locale, key: string, vars?: TranslationVariables): string {
   const raw = getText(translations[locale], key)
     ?? getText(uiTranslations[locale], key)
+    ?? getText(maintenanceTranslations[locale], key)
     ?? getText(featureTranslations[locale], key)
     ?? getText(translations.fr, key)
     ?? getText(uiTranslations.fr, key)

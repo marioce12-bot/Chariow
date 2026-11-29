@@ -17,6 +17,7 @@ import {
   UserPlus,
   MessageSquareText,
   ShieldCheck,
+  Wrench,
 } from "lucide-react";
 
 export type AdminNavigationProps = {
@@ -37,6 +38,7 @@ export const adminNavigationGroups = [
     key: "control",
     items: [
       ["integrations", Plug],
+      ["maintenance", Wrench],
       ["notifications", Bell],
       ["feedback", MessageSquareText],
     ],
@@ -60,6 +62,7 @@ const copy = {
   referrals: ["Parrainage", "Referrals"],
   usage: ["Usage de Vendeo", "Vendeo usage"],
   integrations: ["Connexions & synchros", "Connections & sync"],
+  maintenance: ["Maintenance Chariow", "Chariow maintenance"],
   notifications: ["Notifications", "Notifications"],
   feedback: ["Suggestions & avis", "Suggestions & feedback"],
   subscriptions: ["Abonnements", "Subscriptions"],

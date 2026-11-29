@@ -1,0 +1,19 @@
+.owner-maintenance-settings { max-width: 900px; }
+.owner-maintenance-settings .admin-card-head { align-items: flex-start; }
+.owner-maintenance-settings .admin-card-head > svg { color: #2563a6; flex: 0 0 auto; }
+.owner-maintenance-settings form { display: grid; gap: 20px; }
+.owner-maintenance-toggle { display: flex; align-items: center; gap: 12px; width: fit-content; font-weight: 650; cursor: pointer; }
+.owner-maintenance-toggle input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.owner-maintenance-switch { position: relative; width: 42px; height: 24px; border-radius: 999px; background: #aab5c5; transition: background .15s ease; }
+.owner-maintenance-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: white; box-shadow: 0 1px 4px #0003; transition: transform .15s ease; }
+.owner-maintenance-toggle input:checked + .owner-maintenance-switch { background: #2563a6; }
+.owner-maintenance-toggle input:checked + .owner-maintenance-switch::after { transform: translateX(18px); }
+.owner-maintenance-toggle input:focus-visible + .owner-maintenance-switch { outline: 3px solid #029bfc; outline-offset: 3px; }
+.owner-maintenance-field { display: grid; gap: 7px; font-weight: 600; }
+.owner-maintenance-field textarea { width: 100%; min-height: 110px; padding: 12px; border: 1px solid var(--owner-line, #dce4f3); border-radius: 10px; color: var(--owner-ink, #000c2e); background: #fff; resize: vertical; line-height: 1.55; font-weight: 400; }
+.owner-maintenance-field small { color: var(--owner-muted, #64748b); font-size: 11px; font-weight: 400; }
+.owner-maintenance-loading, .owner-maintenance-error, .owner-maintenance-saved { display: flex; align-items: center; gap: 8px; }
+.owner-maintenance-error { color: #9f3030; }
+.owner-maintenance-saved { color: #216e45; }
+.owner-maintenance-save { width: fit-content; }
+.owner-maintenance-settings button:disabled { cursor: wait; opacity: .65; }

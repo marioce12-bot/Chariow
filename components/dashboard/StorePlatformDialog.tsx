@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { FaShopify } from "react-icons/fa6";
 import { useI18n } from "@/lib/i18n/i18n";
+import { useMaintenanceNotice } from "@/components/MaintenanceNoticeContext";
 import "@/app/store-platform-dialog.css";
 
 export function StorePlatformDialog({ full, busy, error, showShopifyForm, children, onChoose, onBack, onClose }: {
@@ -17,7 +18,9 @@ export function StorePlatformDialog({ full, busy, error, showShopifyForm, childr
   onClose: () => void;
 }) {
   const { locale } = useI18n();
+  const maintenance = useMaintenanceNotice();
   const en = locale === "en";
+  const maintenanceMessage = en ? maintenance.message_en : maintenance.message_fr;
   const dialog = useRef<HTMLElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -48,9 +51,9 @@ export function StorePlatformDialog({ full, busy, error, showShopifyForm, childr
         <button type="button" className="store-platform-back" onClick={onBack} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />{en ? "Back to platforms" : "Retour aux plateformes"}</button>
         {children}
       </> : <div className="store-platform-options">
-        <button type="button" className="store-platform-option" aria-label="Chariow" disabled={busy || full} onClick={() => onChoose("chariow")}>
+        <button type="button" className={`store-platform-option${maintenance.enabled ? " store-platform-option-maintenance" : ""}`} aria-label="Chariow" disabled={busy || full || maintenance.enabled} onClick={() => { if (!maintenance.enabled) onChoose("chariow"); }}>
           <span className="store-platform-logo"><img src="/logos/chariow-mark.svg" alt="Logo Chariow" width={36} height={36} /></span>
-          <span><strong>Chariow</strong><small>{en ? "Connect your Chariow store" : "Connecte ta boutique Chariow"}</small></span><ArrowRight size={18} aria-hidden="true" />
+          <span><strong>Chariow</strong><small>{maintenance.enabled ? maintenanceMessage : (en ? "Connect your Chariow store" : "Connecte ta boutique Chariow")}</small></span>{!maintenance.enabled && <ArrowRight size={18} aria-hidden="true" />}
         </button>
         <button type="button" className="store-platform-option store-platform-option-shopify" aria-label="Shopify" aria-describedby="shopify-unavailable" disabled>
           <span className="store-platform-logo store-platform-logo-shopify"><FaShopify size={36} role="img" aria-label="Logo Shopify" /></span>

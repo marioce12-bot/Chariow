@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, ShieldCheck, Store } from "lucide-react";
 import { useI18n } from "@/lib/i18n/i18n";
+import { useMaintenanceNotice } from "@/components/MaintenanceNoticeContext";
 import type { StoreData } from "./shared";
 import "@/app/store-connection-gate.css";
 
@@ -48,8 +49,10 @@ export function shouldShowStoreConnectionGate({
 }
 
 export function StoreConnectionGate({ stores, failed, onSignOut, onConnectStart }: { stores: StoreData[]; failed: boolean; onSignOut: () => void; onConnectStart?: () => void | Promise<void> }) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
+  const maintenance = useMaintenanceNotice();
   const en = locale === "en";
+  const maintenanceMessage = en ? maintenance.message_en : maintenance.message_fr;
   const dialog = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState<StoreOnboardingStep>("choice");
   const [stepRestored, setStepRestored] = useState(false);
@@ -80,7 +83,7 @@ export function StoreConnectionGate({ stores, failed, onSignOut, onConnectStart 
   }, []);
 
   async function connect() {
-    if (busy) return;
+    if (busy || maintenance.enabled) return;
     setBusy(true);
     setError("");
     try {
@@ -156,12 +159,12 @@ export function StoreConnectionGate({ stores, failed, onSignOut, onConnectStart 
 
       {step === "connect" ? <>
         <p id="store-connect-description">{en ? "Authorize Vendeo to access your store and products. You will be redirected to Chariow securely." : "Autorise Vendeo à accéder à ta boutique et à tes produits. Tu seras redirigé vers Chariow de façon sécurisée."}</p>
-        {(error || failed) && <p className="store-connection-error" role="alert">{error || (en ? "The connection was not completed. You can safely try again." : "La connexion n’a pas abouti. Tu peux réessayer en toute sécurité.")}</p>}
+        {(error || failed) && !maintenance.enabled && <p className="store-connection-error" role="alert">{error || (en ? "The connection was not completed. You can safely try again." : "La connexion n’a pas abouti. Tu peux réessayer en toute sécurité.")}</p>}
         <div className="store-platform-options">
-          <button className="store-platform-option" type="button" aria-label="Chariow" disabled={busy} onClick={() => void connect()}>
+          <button className={`store-platform-option${maintenance.enabled ? " store-platform-option-maintenance" : ""}`} type="button" aria-label="Chariow" disabled={busy || maintenance.enabled} onClick={() => void connect()}>
             <span className="store-platform-logo"><img src="/logos/chariow-mark.svg" alt="" width={36} height={36} /></span>
-            <span><strong>Chariow</strong><small>{busy ? (en ? "Connecting…" : "Connexion…") : (en ? "Connect your Chariow store" : "Connecte ta boutique Chariow")}</small></span>
-            <ArrowRight size={18} aria-hidden="true" />
+            <span><strong>Chariow</strong><small>{maintenance.enabled ? maintenanceMessage || t("maintenanceNotice.message") : busy ? (en ? "Connecting…" : "Connexion…") : (en ? "Connect your Chariow store" : "Connecte ta boutique Chariow")}</small></span>
+            {!maintenance.enabled && <ArrowRight size={18} aria-hidden="true" />}
           </button>
         </div>
         <span className="store-connection-reassurance"><ShieldCheck size={15} aria-hidden="true" />{en ? "Secure connection, with your permission" : "Connexion sécurisée, avec ton autorisation"}</span>
