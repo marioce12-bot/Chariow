@@ -57,18 +57,18 @@ afterEach(() => {
 });
 
 describe("navigation propriétaire", () => {
-  it("expose onze destinations dans les groupes Observation, Contrôle et Gestion, avec aria-current", () => {
+  it("expose douze destinations dans les groupes Observation, Contrôle et Gestion, avec aria-current", () => {
     act(() =>
       root.render(<AdminNavigation active="users" onChange={vi.fn()} />),
     );
-    expect(adminSectionKeys).toHaveLength(11);
+    expect(adminSectionKeys).toHaveLength(12);
     expect(
       Array.from(container.querySelectorAll(".admin-nav-group-label")).map(
         (node) => node.textContent,
       ),
     ).toEqual(["Observation", "Contrôle", "Gestion"]);
     expect(container.querySelectorAll(".admin-nav-group button")).toHaveLength(
-      11,
+      12,
     );
     expect(
       Array.from(container.querySelectorAll(".admin-nav-group button")).some(

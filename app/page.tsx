@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { Marketing } from "@/components/Marketing";
+import { MaintenanceNoticeBanner } from "@/components/MaintenanceNoticeBanner";
+import { MaintenanceNoticeProvider } from "@/components/MaintenanceNoticeContext";
+import { getMaintenanceNotice } from "@/lib/maintenance-notice";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
@@ -21,10 +24,14 @@ export default async function Home() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (user) redirect("/dashboard");
+  const notice = await getMaintenanceNotice();
   return (
-    <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
-      <Marketing />
-    </>
+    <MaintenanceNoticeProvider initial={notice}>
+      <MaintenanceNoticeBanner />
+      <>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
+        <Marketing />
+      </>
+    </MaintenanceNoticeProvider>
   );
 }

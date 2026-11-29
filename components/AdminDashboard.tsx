@@ -45,6 +45,7 @@ import "./admin-dashboard.css";
 import { AdminSignupChart } from "./AdminSignupChart";
 import { AdminRevenue } from "./AdminRevenue";
 import { AdminReferralsSection } from "./AdminReferralsSection";
+import { AdminMaintenanceNotice } from "./AdminMaintenanceNotice";
 
 export function AdminDashboard() {
   const { locale, setLocale } = useI18n();
@@ -348,7 +349,7 @@ export function AdminDashboard() {
             </button>
           </div>
         )}
-        {!data ? (
+        {active === "maintenance" ? <AdminMaintenanceNotice /> : !data ? (
           <div className="owner-empty-state" role="status">
             {loading ? (
               <>

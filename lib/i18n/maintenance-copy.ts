@@ -1,0 +1,36 @@
+import type { Locale } from "./locales";
+
+export const maintenanceTranslations: Record<Locale, Record<string, string>> = {
+  fr: {
+    "maintenanceNotice.message": "Mise à jour en cours : la connexion des boutiques Chariow est momentanément indisponible. Tes données sont en sécurité et le reste de Vendeo fonctionne normalement. Nous te prévenons dès que c'est rétabli.",
+    "maintenanceNotice.close": "Fermer le bandeau d'information",
+    "adminMaintenance.title": "Bandeau de maintenance",
+    "adminMaintenance.description": "Préviens les utilisateurs sans interrompre Vendeo. Le changement est visible sans redéploiement.",
+    "adminMaintenance.toggle": "Activer le bandeau",
+    "adminMaintenance.messageFr": "Message en français",
+    "adminMaintenance.messageEn": "Message en anglais",
+    "adminMaintenance.save": "Enregistrer",
+    "adminMaintenance.saving": "Enregistrement…",
+    "adminMaintenance.saved": "Réglages enregistrés.",
+    "adminMaintenance.loadError": "Impossible de charger le réglage.",
+    "adminMaintenance.saveError": "Impossible d’enregistrer le réglage.",
+    "adminMaintenance.loading": "Chargement du réglage…",
+    "adminMaintenance.maxLength": "Maximum 500 caractères.",
+  },
+  en: {
+    "maintenanceNotice.message": "Update in progress: connecting Chariow stores is temporarily unavailable. Your data is safe and the rest of Vendeo works normally. We'll let you know as soon as it's back.",
+    "maintenanceNotice.close": "Close information banner",
+    "adminMaintenance.title": "Maintenance notice",
+    "adminMaintenance.description": "Inform users without interrupting Vendeo. Changes take effect without a redeployment.",
+    "adminMaintenance.toggle": "Show the maintenance notice",
+    "adminMaintenance.messageFr": "Message in French",
+    "adminMaintenance.messageEn": "Message in English",
+    "adminMaintenance.save": "Save settings",
+    "adminMaintenance.saving": "Saving…",
+    "adminMaintenance.saved": "Settings saved.",
+    "adminMaintenance.loadError": "Unable to load the setting.",
+    "adminMaintenance.saveError": "Unable to save the setting.",
+    "adminMaintenance.loading": "Loading setting…",
+    "adminMaintenance.maxLength": "Maximum 500 characters.",
+  },
+};
