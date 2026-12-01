@@ -311,21 +311,7 @@ export function normalizeChariowSnapshot(snapshot: ChariowStoreSnapshot, period:
       pricingEntry.unit_price,
       pricingRaw
     );
-    const resolvedUrl = firstText(
-      product.url,
-      product.product_url,
-      product.public_url,
-      product.storefront_url,
-      product.store_url,
-      product.page_url,
-      product.short_url,
-      product.permalink,
-      product.share_url,
-      product.landing_url,
-      product.checkout_url,
-      product.sales_url,
-      product.link
-    ) ?? resolveChariowProductUrl(product) ?? buildProductUrl(store, product);
+    const resolvedUrl = resolveChariowProductUrl(product) ?? buildProductUrl(store, product);
     // Secours : quand ni un champ URL direct ni le slug ne sont disponibles
     // (produit non publié côté Chariow, le plus souvent), on pointe vers
     // l'accueil de la boutique plutôt que de laisser le lien de destination

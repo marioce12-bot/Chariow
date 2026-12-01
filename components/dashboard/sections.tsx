@@ -2505,14 +2505,19 @@ export function StoresView({ stores, subscription, onStoresChange, onBackToSetti
     if (!window.confirm(t("sweep3.text314"))) return;
     setError("");
     setDeletingId(id);
+    const previousStores = stores;
+    onStoresChange(previousStores.filter((store) => store.id !== id));
     try {
       const res = await fetch(`/api/stores/${encodeURIComponent(id)}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        onStoresChange(previousStores);
         setError(data.error ?? "Impossible de supprimer la boutique.");
         return;
       }
-      onStoresChange(stores.filter((store) => store.id !== id));
+    } catch {
+      onStoresChange(previousStores);
+      setError(locale === "en" ? "Could not remove this store. Please try again." : "Impossible de supprimer cette boutique. Réessaie.");
     } finally {
       setDeletingId(null);
     }

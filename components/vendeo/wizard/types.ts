@@ -19,6 +19,7 @@ export interface ChariowProductLite {
   currency: string | null;
   image: string | null;
   url?: string | null;
+  urlIsFallback?: boolean;
 }
 
 // Un lieu ciblé par le widget de recherche d'audience (étape 3). "key" est
@@ -155,7 +156,7 @@ export function wizardStateForProductSelection(state: WizardState, product: Char
   return {
     ...state,
     product,
-    destinationUrl: state.product?.id === product.id ? state.destinationUrl : product.url ?? "",
+    destinationUrl: state.product?.id === product.id ? state.destinationUrl : product.urlIsFallback ? "" : product.url ?? "",
   };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGeoTargeting, deriveCountries, locationsFromCampaign, type EditableCampaign, type GeoLocation } from "./types";
+import { buildGeoTargeting, deriveCountries, locationsFromCampaign, wizardStateForProductSelection, DEFAULT_WIZARD_STATE, type ChariowProductLite, type EditableCampaign, type GeoLocation } from "./types";
 
 const africa: GeoLocation = { key: "africa", name: "Afrique", type: "country_group", countryCodes: [] };
 const europe: GeoLocation = { key: "europe", name: "Europe", type: "country_group", countryCodes: [] };
@@ -30,5 +30,35 @@ describe("Meta geographic country groups", () => {
       { key: "africa", name: "Afrique", type: "country_group" },
       { key: "europe", name: "Europe", type: "country_group" },
     ]);
+  });
+});
+
+describe("wizardStateForProductSelection", () => {
+  const oldProduct: ChariowProductLite = {
+    id: "prd_old",
+    name: "Ancien produit",
+    description: null,
+    price: null,
+    currency: null,
+    image: null,
+    url: "https://shop.example/old-product",
+  };
+
+  it("pre-fills the selected product page URL", () => {
+    const next = wizardStateForProductSelection(
+      { ...DEFAULT_WIZARD_STATE, product: oldProduct },
+      { ...oldProduct, id: "prd_new", name: "Nouveau produit", url: "https://shop.example/prd_new" },
+    );
+
+    expect(next.destinationUrl).toBe("https://shop.example/prd_new");
+  });
+
+  it("does not pre-fill a store-home fallback as the product destination", () => {
+    const next = wizardStateForProductSelection(
+      { ...DEFAULT_WIZARD_STATE, product: oldProduct },
+      { ...oldProduct, id: "prd_new", name: "Nouveau produit", url: "https://shop.example", urlIsFallback: true },
+    );
+
+    expect(next.destinationUrl).toBe("");
   });
 });

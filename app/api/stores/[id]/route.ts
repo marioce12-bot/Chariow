@@ -12,7 +12,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     const { error: credentialsError } = await createAdminClient().from("shopify_connections").delete().eq("store_id", id).eq("user_id", user.id);
     if (credentialsError) return NextResponse.json({ error: "Impossible de supprimer les identifiants Shopify" }, { status: 500 });
   }
-  const { error } = await supabase.from("stores").update({
+  const { data: deactivated, error } = await supabase.from("stores").update({
     is_active: false,
     access_token_encrypted: null,
     refresh_token_encrypted: null,
@@ -23,8 +23,9 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     chariow_store_id: null,
     connection_status: "revoked",
     connection_error: null,
-  }).eq("id", id).eq("user_id", user.id);
+  }).eq("id", id).eq("user_id", user.id).select("id").maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!deactivated) return NextResponse.json({ error: "Boutique introuvable ou déjà supprimée." }, { status: 404 });
   invalidateUserStoreList(user.id);
   return NextResponse.json({ success: true });
 }

@@ -50,3 +50,25 @@ describe("Chariow analytics privacy", () => {
     expect(context).toContain("Livre");
   });
 });
+
+describe("Chariow product destination URLs", () => {
+  it("uses the published product page instead of its store homepage", () => {
+    const normalized = normalizeChariowSnapshot({
+      store: { name: "Boutique test" },
+      products: [{ id: "prd_demo123", name: "Guide", status: "published", url: "https://demo.mychariow.shop", store_url: "https://demo.mychariow.shop" }],
+    }, { from: "2026-10-01", to: "2026-10-11" });
+
+    expect(normalized.products[0].url).toBe("https://demo.mychariow.shop/prd_demo123");
+    expect(normalized.products[0].urlIsFallback).toBe(false);
+  });
+
+  it("marks a store-home fallback when no real published product page can be resolved", () => {
+    const normalized = normalizeChariowSnapshot({
+      store: { name: "Boutique test" },
+      products: [{ id: "internal-123", name: "Brouillon", status: "draft", store_url: "https://demo.mychariow.shop" }],
+    }, { from: "2026-10-01", to: "2026-10-11" });
+
+    expect(normalized.products[0].url).toBeNull();
+    expect(normalized.products[0].urlIsFallback).toBe(true);
+  });
+});

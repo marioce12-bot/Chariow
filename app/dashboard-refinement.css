@@ -426,6 +426,13 @@
 }
 
 @media (max-width: 760px) {
+  .dashboard-platform .app-header {
+    position: sticky;
+    top: 0;
+  }
+  .dashboard-platform .app-layout {
+    padding-top: 0;
+  }
   .dashboard-platform .app-main:not(.chat-page) {
     padding: 22px 16px calc(96px + env(safe-area-inset-bottom));
   }

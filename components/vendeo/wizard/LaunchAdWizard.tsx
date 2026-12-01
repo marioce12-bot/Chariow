@@ -86,7 +86,7 @@ export function LaunchAdWizard({ storeId, onClose, onLaunched, initialProduct, e
       ? wizardStateFromCampaign(editCampaign, storeId)
       : duplicateCampaign
         ? wizardStateForDuplicate(duplicateCampaign, storeId)
-        : { ...DEFAULT_WIZARD_STATE, storeId, product: initialProduct ?? null, destinationUrl: initialProduct?.url ?? "" }
+        : { ...DEFAULT_WIZARD_STATE, storeId, product: initialProduct ?? null, destinationUrl: initialProduct?.urlIsFallback ? "" : initialProduct?.url ?? "" }
   ));
   const [step2Footer, setStep2Footer] = useState<Step2FooterState | null>(null);
   const [channelReady, setChannelReady] = useState(false);

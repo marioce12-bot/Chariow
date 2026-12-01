@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ requireUser: vi.fn(), invalidate: vi.fn(), updateValues: null as unknown, tables: [] as string[] }));
+const m = vi.hoisted(() => ({ requireUser: vi.fn(), invalidate: vi.fn(), updateValues: null as unknown, tables: [] as string[], updateMatched: true }));
 vi.mock("@/lib/auth", () => ({ requireUser: m.requireUser }));
 vi.mock("@/lib/shop/cache", () => ({ invalidateUserStoreList: m.invalidate }));
 import { DELETE } from "./route";
@@ -9,6 +9,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.updateValues = null;
   m.tables = [];
+  m.updateMatched = true;
   let call = 0;
   const adminQuery: any = {
     select: vi.fn(() => adminQuery),
@@ -18,7 +19,8 @@ beforeEach(() => {
   const updateQuery: any = {
     update: vi.fn((values: unknown) => { m.updateValues = values; return updateQuery; }),
     eq: vi.fn(() => updateQuery),
-    then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve, reject),
+    select: vi.fn(() => updateQuery),
+    maybeSingle: vi.fn(async () => ({ data: m.updateMatched ? { id: "store-1" } : null, error: null })),
   };
   m.requireUser.mockResolvedValue({
     user: { id: "user-1" },
@@ -41,5 +43,15 @@ describe("DELETE /api/stores/[id]", () => {
     });
     expect(m.tables).toEqual(["stores", "stores"]);
     expect(m.invalidate).toHaveBeenCalledWith("user-1");
+  });
+
+  it("does not report success or invalidate caches when no owned row was updated", async () => {
+    m.updateMatched = false;
+
+    const response = await DELETE(new Request("https://vendeo.example/api/stores/store-1", { method: "DELETE" }), { params: Promise.resolve({ id: "store-1" }) });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "Boutique introuvable ou déjà supprimée." });
+    expect(m.invalidate).not.toHaveBeenCalled();
   });
 });

@@ -108,7 +108,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
         : t("dynamicExtra.defaultAdText", { product: (state.product.name) });
     }
     if (!state.title) patchIfEmpty.title = state.product.name;
-    if (!state.destinationUrl && state.product.url) patchIfEmpty.destinationUrl = state.product.url;
+    if (!state.destinationUrl && state.product.url && !state.product.urlIsFallback) patchIfEmpty.destinationUrl = state.product.url;
     if (Object.keys(patchIfEmpty).length > 0) patch(patchIfEmpty);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.product]);
@@ -718,9 +718,13 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
             value={state.destinationUrl}
             onChange={(e) => patch({ destinationUrl: e.target.value })}
             placeholder={en ? "https://your-store.chariow.com/product/…" : "https://ta-boutique.chariow.com/produit/…"}
-            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400"
+            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400"
           />
-          {state.product?.url && <p className="mt-1 text-xs text-gray-400">{en ? "Pre-filled from the selected product page." : "Pré-rempli depuis la page du produit choisi."}</p>}
+          {state.product?.urlIsFallback && !state.destinationUrl.trim() ? (
+            <p className="mt-1 text-xs text-amber-700">{en ? "The product page link could not be verified. Enter the exact product page URL, not the store homepage." : "Le lien de la page produit n’a pas pu être vérifié. Saisis l’URL exacte du produit, pas l’accueil de la boutique."}</p>
+          ) : state.product?.url && !state.product.urlIsFallback ? (
+            <p className="mt-1 text-xs text-gray-400">{en ? "Pre-filled from the selected product page." : "Pré-rempli depuis la page du produit choisi."}</p>
+          ) : null}
         </div>
       </div>
     );
