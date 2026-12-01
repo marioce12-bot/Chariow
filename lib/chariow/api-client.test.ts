@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ChariowApiError, listChariowPages, probeChariowApiKey, requestChariowApi } from "./api-client";
+import { ChariowApiError, ChariowProbeError, listChariowPages, probeChariowApiKey, requestChariowApi } from "./api-client";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -176,12 +176,45 @@ describe("Chariow API client", () => {
       .mockResolvedValueOnce(jsonResponse({ data: [], pagination: { has_more_pages: false } }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(drain(probeChariowApiKey("sk_test_probe_unique"))).resolves.toEqual({ store: { id: "store-1", name: "Demo" } });
+    await expect(drain(probeChariowApiKey("sk_test_probe_unique"))).resolves.toEqual({
+      store: { id: "store-1", name: "Demo" },
+      storeResponseFields: ["data", "data.store", "data.store.id", "data.store.name"],
+    });
     expect(fetchMock).toHaveBeenCalledTimes(3);
     const urls = fetchMock.mock.calls.map(([input]) => new URL(String(input)));
     expect(urls.map((url) => url.pathname)).toEqual(["/v1/store", "/v1/products", "/v1/sales"]);
     expect(urls[0].searchParams.has("per_page")).toBe(false);
     expect(urls[1].searchParams.get("per_page")).toBe("1");
     expect(urls[2].searchParams.get("per_page")).toBe("1");
+  });
+
+  it.each([
+    ["nested data.store.id", { data: { store: { id: "store_ab12", name: "Shop" } } }, "store_ab12"],
+    ["top-level store_id without store_ prefix", { store_id: "ab12-34" }, "ab12-34"],
+    ["data.storeId", { data: { storeId: "shop:ab12" } }, "shop:ab12"],
+    ["opaque root id", { id: "legacy/store+42" }, "legacy/store+42"],
+  ])("extracts a store identifier from %s", async (_label, payload, expectedId) => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(payload))
+      .mockResolvedValueOnce(jsonResponse({ data: [] }))
+      .mockResolvedValueOnce(jsonResponse({ data: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await drain(probeChariowApiKey("sk_test_flexible_store_id"));
+    expect((result.store as Record<string, unknown>).id).toBe(expectedId);
+  });
+
+  it("reports the exact failed probe step for the observed Cloudflare 403 JSON response", async () => {
+    const observedCloudflareShape = {
+      type: "urn:example:blocked", title: "Access denied", status: 403,
+      detail: "Request blocked", instance: "/v1/store", error_code: 1020,
+      error_name: "access_denied", error_category: "security", ray_id: "test-ray",
+      cloudflare_error: true, retryable: false,
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(observedCloudflareShape, 403)));
+    await expect(probeChariowApiKey("sk_test_cloudflare_shape")).rejects.toMatchObject({
+      name: "ChariowProbeError", step: "store", upstreamHttpStatus: 403,
+      storeResponseFields: ["type", "title", "status", "detail", "instance", "error_code", "error_name", "error_category", "ray_id", "cloudflare_error", "retryable"],
+    } satisfies Partial<ChariowProbeError>);
   });
 });

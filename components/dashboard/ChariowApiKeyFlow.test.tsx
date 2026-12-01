@@ -139,4 +139,20 @@ describe("ChariowApiKeyFlow", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Trop de tentatives");
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("23");
   });
+
+  it("shows an unknown response code and WhatsApp support in the generic error", async () => {
+    await renderFlow({ embedded: true });
+    await moveToPaste();
+    const input = container.querySelector<HTMLInputElement>("input");
+    await fillSecret(input);
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ code: "FUTURE_ROUTE_ERROR" }) });
+    await act(async () => {
+      container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("Une erreur est survenue");
+    expect(alert?.textContent).toContain("Code : FUTURE_ROUTE_ERROR");
+    expect(alert?.querySelector('a[href="https://wa.me/22991829482"]')).not.toBeNull();
+  });
 });

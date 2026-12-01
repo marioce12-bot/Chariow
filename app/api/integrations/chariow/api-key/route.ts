@@ -4,9 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptSecret } from "@/lib/crypto";
 import { resolveUserMaxStores } from "@/lib/plans";
 import { invalidateUserStoreList } from "@/lib/shop/cache";
-import { ChariowApiError, probeChariowApiKey } from "@/lib/chariow/api-client";
+import { ChariowApiError, ChariowProbeError, probeChariowApiKey, type ChariowProbeStep } from "@/lib/chariow/api-client";
 
-const STORE_ID_PATTERN = /^store_[A-Za-z0-9_-]{2,96}$/;
+const STORE_ID_PATTERN = /^[^\u0000-\u001f\u007f]{1,128}$/;
 const REQUIRED_SCOPES = ["store.read", "products.read", "sales.read"];
 const CONNECTED_COLUMNS = "id,platform,store_name,logo_url,image,chariow_store_id,is_active,connection_status,connection_error,connected_at,created_at";
 
@@ -24,6 +24,22 @@ function jsonNoStore(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store, max-age=0" } });
 }
 
+function failure(
+  body: Record<string, unknown>,
+  status: number,
+  step: ChariowProbeStep | "save",
+  upstreamHttpStatus: number | null = null,
+  storeResponseFields: string[] = [],
+) {
+  console.error("[chariow-api-key] connection_failed", {
+    code: typeof body.code === "string" ? body.code : "UNKNOWN",
+    step,
+    upstreamHttpStatus,
+    storeResponseFields: storeResponseFields.slice(0, 64).map((name) => name.slice(0, 128)),
+  });
+  return jsonNoStore(body, status);
+}
+
 function validApiKey(value: unknown): value is string {
   return typeof value === "string"
     && value.startsWith("sk_")
@@ -35,6 +51,7 @@ function validApiKey(value: unknown): value is string {
 function userMessage(error: unknown) {
   if (!(error instanceof ChariowApiError)) return null;
   if (error.status === 401) return { status: 400, body: { code: "INVALID_API_KEY", error: "Cette clé API Chariow est invalide ou a été révoquée. Vérifie-la ou crée-en une nouvelle." } };
+  if (error.status === 403 && error.cloudflareBlocked) return { status: 502, body: { code: "CHARIOW_API_ERROR", error: "La requête vers l’API Chariow a été bloquée avant la vérification de la clé. Réessaie plus tard ou contacte-nous." } };
   if (error.status === 403) return {
     status: 403,
     body: {
@@ -88,24 +105,29 @@ export async function POST(request: Request) {
   const apiKey = body?.apiKey;
   const requestedStoreId = typeof body?.storeId === "string" ? body.storeId : null;
   if (!validApiKey(apiKey)) {
-    return jsonNoStore({ code: "INVALID_KEY_FORMAT", error: "Colle une clé Chariow qui commence par sk_." }, 400);
+    return failure({ code: "INVALID_KEY_FORMAT", error: "Colle une clé Chariow qui commence par sk_." }, 400, "store");
   }
 
   let storeInfo: Record<string, unknown>;
+  let storeResponseFields: string[] = [];
+  let upstreamStatus: number | null = null;
   try {
     const probe = await probeChariowApiKey(apiKey);
+    storeResponseFields = probe.storeResponseFields ?? [];
+    upstreamStatus = 200;
     storeInfo = probe.store && typeof probe.store === "object" && !Array.isArray(probe.store)
       ? probe.store as Record<string, unknown>
       : {};
   } catch (error) {
-    const result = userMessage(error);
-    if (result) return jsonNoStore(result.body, result.status);
-    return jsonNoStore({ code: "CHARIOW_UNAVAILABLE", error: "Impossible de vérifier la clé auprès de Chariow. Réessaie plus tard." }, 503);
+    const probeError = error instanceof ChariowProbeError ? error : null;
+    const result = userMessage(probeError?.apiError ?? error);
+    if (result) return failure(result.body, result.status, probeError?.step ?? "store", probeError?.upstreamHttpStatus ?? null, probeError?.storeResponseFields ?? []);
+    return failure({ code: "CHARIOW_UNAVAILABLE", error: "Impossible de vérifier la clé auprès de Chariow. Réessaie plus tard." }, 503, probeError?.step ?? "store", probeError?.upstreamHttpStatus ?? null, probeError?.storeResponseFields ?? []);
   }
 
   const chariowStoreId = typeof storeInfo.id === "string" ? storeInfo.id.trim() : "";
   if (!STORE_ID_PATTERN.test(chariowStoreId)) {
-    return jsonNoStore({ code: "INVALID_STORE_RESPONSE", error: "Chariow n’a pas renvoyé un identifiant de boutique valide." }, 502);
+    return failure({ code: "INVALID_STORE_RESPONSE", error: "Chariow n’a pas renvoyé un identifiant de boutique valide." }, 502, "store", 200, storeResponseFields);
   }
   const storeNameCandidate = typeof storeInfo.name === "string" ? storeInfo.name : typeof storeInfo.store_name === "string" ? storeInfo.store_name : "Boutique Chariow";
   const storeName = storeNameCandidate.trim().slice(0, 120) || "Boutique Chariow";
@@ -118,15 +140,15 @@ export async function POST(request: Request) {
     .eq("platform", "chariow")
     .order("created_at", { ascending: false })
     .limit(50);
-  if (ownError) return jsonNoStore({ code: "STORE_LOOKUP_FAILED", error: "Impossible de vérifier ta boutique Vendeo." }, 500);
+  if (ownError) return failure({ code: "STORE_LOOKUP_FAILED", error: "Impossible de vérifier ta boutique Vendeo." }, 500, "save", upstreamStatus, storeResponseFields);
   const ownStores = (ownData ?? []) as StoreRow[];
 
   let target: StoreRow | null = null;
   if (requestedStoreId) {
     target = ownStores.find((store) => store.id === requestedStoreId) ?? null;
-    if (!target) return jsonNoStore({ code: "STORE_NOT_FOUND", error: "Boutique Vendeo introuvable." }, 404);
+    if (!target) return failure({ code: "STORE_NOT_FOUND", error: "Boutique Vendeo introuvable." }, 404, "save", upstreamStatus, storeResponseFields);
     if (target.chariow_store_id && target.chariow_store_id !== chariowStoreId) {
-      return jsonNoStore({ code: "STORE_MISMATCH", error: "Cette clé appartient à une autre boutique Chariow. Choisis la bonne boutique Vendeo ou utilise une nouvelle connexion." }, 409);
+      return failure({ code: "STORE_MISMATCH", error: "Cette clé appartient à une autre boutique Chariow. Choisis la bonne boutique Vendeo ou utilise une nouvelle connexion." }, 409, "save", upstreamStatus, storeResponseFields);
     }
   } else {
     target = ownStores.find((store) => store.chariow_store_id === chariowStoreId) ?? null;
@@ -148,9 +170,9 @@ export async function POST(request: Request) {
     .eq("is_active", true)
     .not("chariow_api_key_encrypted", "is", null)
     .limit(2);
-  if (ownerError) return jsonNoStore({ code: "STORE_LOOKUP_FAILED", error: "Impossible de vérifier cette boutique Chariow." }, 500);
+  if (ownerError) return failure({ code: "STORE_LOOKUP_FAILED", error: "Impossible de vérifier cette boutique Chariow." }, 500, "save", upstreamStatus, storeResponseFields);
   const claimedByAnotherUser = (keyOwners ?? []).find((row: { id: string; user_id: string }) => row.user_id !== user.id);
-  if (claimedByAnotherUser) return jsonNoStore({ code: "STORE_ALREADY_CONNECTED", error: "Cette boutique Chariow est déjà reliée à un autre compte Vendeo." }, 409);
+  if (claimedByAnotherUser) return failure({ code: "STORE_ALREADY_CONNECTED", error: "Cette boutique Chariow est déjà reliée à un autre compte Vendeo." }, 409, "save", upstreamStatus, storeResponseFields);
   const sameUserKeyStore = (keyOwners ?? []).find((row: { id: string; user_id: string }) => row.user_id === user.id);
   if (sameUserKeyStore && !target) target = ownStores.find((store) => store.id === sameUserKeyStore.id) ?? null;
 
@@ -159,17 +181,17 @@ export async function POST(request: Request) {
     .select("id", { count: "exact", head: true })
     .eq("user_id", user.id)
     .eq("is_active", true);
-  if (countError) return jsonNoStore({ code: "STORE_LIMIT_CHECK_FAILED", error: "Impossible de vérifier la limite de boutiques." }, 500);
+  if (countError) return failure({ code: "STORE_LIMIT_CHECK_FAILED", error: "Impossible de vérifier la limite de boutiques." }, 500, "save", upstreamStatus, storeResponseFields);
   const maxStores = await resolveUserMaxStores(supabase, user.id);
   if ((!target || !target.is_active) && (count ?? 0) >= maxStores) {
-    return jsonNoStore({ code: "STORE_LIMIT", error: `Ton abonnement autorise ${maxStores} boutiques maximum.`, maxStores }, 403);
+    return failure({ code: "STORE_LIMIT", error: `Ton abonnement autorise ${maxStores} boutiques maximum.`, maxStores }, 403, "save", upstreamStatus, storeResponseFields);
   }
 
   let encryptedKey: string;
   try {
     encryptedKey = encryptSecret(apiKey);
   } catch {
-    return jsonNoStore({ code: "ENCRYPTION_UNAVAILABLE", error: "La connexion sécurisée est momentanément indisponible." }, 500);
+    return failure({ code: "ENCRYPTION_UNAVAILABLE", error: "La connexion sécurisée est momentanément indisponible." }, 500, "save", upstreamStatus, storeResponseFields);
   }
 
   const now = new Date().toISOString();
@@ -197,8 +219,8 @@ export async function POST(request: Request) {
     ? await supabase.from("stores").update(savedValues).eq("id", target.id).eq("user_id", user.id).select(CONNECTED_COLUMNS).single()
     : await supabase.from("stores").insert(savedValues).select(CONNECTED_COLUMNS).single();
   if (saved.error) {
-    if (saved.error.code === "23505") return jsonNoStore({ code: "STORE_ALREADY_CONNECTED", error: "Cette boutique Chariow est déjà reliée à un autre compte Vendeo." }, 409);
-    return jsonNoStore({ code: "STORE_SAVE_FAILED", error: "La clé est valide, mais Vendeo n’a pas pu enregistrer la connexion. Réessaie." }, 500);
+    if (saved.error.code === "23505") return failure({ code: "STORE_ALREADY_CONNECTED", error: "Cette boutique Chariow est déjà reliée à un autre compte Vendeo." }, 409, "save", upstreamStatus, storeResponseFields);
+    return failure({ code: "STORE_SAVE_FAILED", error: "La clé est valide, mais Vendeo n’a pas pu enregistrer la connexion. Réessaie." }, 500, "save", upstreamStatus, storeResponseFields);
   }
 
   invalidateUserStoreList(user.id);
