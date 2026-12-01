@@ -3,7 +3,7 @@
 import { localizeSystemMessage } from "@/lib/i18n/system-messages";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ChevronRight, ImagePlus, Loader2, Pencil, Sparkles, X } from "lucide-react";
-import type { WizardState } from "./types";
+import { destinationUrlForProduct, type WizardState } from "./types";
 import { useI18n } from "@/lib/i18n/i18n";
 import { uploadCampaignMedia } from "@/lib/media/direct-upload";
 import { MAX_CAROUSEL_EXTRA_IMAGES } from "@/lib/meta/carousel";
@@ -108,7 +108,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
         : t("dynamicExtra.defaultAdText", { product: (state.product.name) });
     }
     if (!state.title) patchIfEmpty.title = state.product.name;
-    if (!state.destinationUrl && state.product.url && !state.product.urlIsFallback) patchIfEmpty.destinationUrl = state.product.url;
+    if (!state.destinationUrl && state.product.url) patchIfEmpty.destinationUrl = destinationUrlForProduct(state.product);
     if (Object.keys(patchIfEmpty).length > 0) patch(patchIfEmpty);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.product]);

@@ -53,12 +53,12 @@ describe("wizardStateForProductSelection", () => {
     expect(next.destinationUrl).toBe("https://shop.example/prd_new");
   });
 
-  it("does not pre-fill a store-home fallback as the product destination", () => {
+  it("turns a store-home fallback into the public product page using the product ID", () => {
     const next = wizardStateForProductSelection(
       { ...DEFAULT_WIZARD_STATE, product: oldProduct },
       { ...oldProduct, id: "prd_new", name: "Nouveau produit", url: "https://shop.example", urlIsFallback: true },
     );
 
-    expect(next.destinationUrl).toBe("");
+    expect(next.destinationUrl).toBe("https://shop.example/prd_new");
   });
 });

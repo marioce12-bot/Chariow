@@ -151,12 +151,26 @@ export const DEFAULT_WIZARD_STATE: WizardState = {
   campaignId: null,
 };
 
+export function destinationUrlForProduct(product: ChariowProductLite | null | undefined): string {
+  if (!product?.url) return "";
+  if (!product.urlIsFallback || !/^prd_[a-z0-9]+$/i.test(product.id)) return product.url;
+  try {
+    const storeUrl = new URL(product.url);
+    if (storeUrl.protocol === "https:" && storeUrl.pathname === "/" && !storeUrl.username && !storeUrl.password) {
+      return new URL(`/${product.id}`, storeUrl.origin).toString();
+    }
+  } catch {
+    return product.url;
+  }
+  return product.url;
+}
+
 /** Select a catalog product without carrying a previous product's destination link forward. */
 export function wizardStateForProductSelection(state: WizardState, product: ChariowProductLite): WizardState {
   return {
     ...state,
     product,
-    destinationUrl: state.product?.id === product.id ? state.destinationUrl : product.urlIsFallback ? "" : product.url ?? "",
+    destinationUrl: state.product?.id === product.id ? state.destinationUrl : destinationUrlForProduct(product),
   };
 }
 

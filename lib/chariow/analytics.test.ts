@@ -62,6 +62,16 @@ describe("Chariow product destination URLs", () => {
     expect(normalized.products[0].urlIsFallback).toBe(false);
   });
 
+  it("builds a product route from the store domain and public ID when product metadata is sparse", () => {
+    const normalized = normalizeChariowSnapshot({
+      store: { URL: "https://mzzoufum.mychariow.shop" },
+      products: [{ id: "prd_ukrbdjdr", name: "Guide" }],
+    }, { from: "2026-10-01", to: "2026-10-11" });
+
+    expect(normalized.products[0].url).toBe("https://mzzoufum.mychariow.shop/prd_ukrbdjdr");
+    expect(normalized.products[0].urlIsFallback).toBe(false);
+  });
+
   it("marks a store-home fallback when no real published product page can be resolved", () => {
     const normalized = normalizeChariowSnapshot({
       store: { name: "Boutique test" },

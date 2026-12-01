@@ -15,7 +15,7 @@ function safeProductPageUrl(value: unknown): string | null {
  * This route and /prd_PUBLIC_ID/checkout are linked by the public storefront itself.
  * Never interprets arbitrary references or a product name as a URL path.
  */
-export function resolveChariowProductUrl(value: unknown): string | null {
+export function resolveChariowProductUrl(value: unknown, storefrontUrl?: unknown): string | null {
   const product = record(value);
   for (const key of ["url","product_url","public_url","storefront_url","page_url","short_url","permalink","share_url","landing_url","checkout_url","sales_url","link"]) {
     const candidate = product[key];
@@ -23,8 +23,8 @@ export function resolveChariowProductUrl(value: unknown): string | null {
     const url = safeProductPageUrl(candidate) ?? safeProductPageUrl(nested.url) ?? safeProductPageUrl(nested.href);
     if (url) return url;
   }
-  if (product.status !== "published" || typeof product.id !== "string" || !/^prd_[a-z0-9]+$/i.test(product.id)) return null;
-  const storeUrl = safePublicHttpsUrl(record(product.store).url) ?? safePublicHttpsUrl(product.store_url);
+  if (typeof product.id !== "string" || !/^prd_[a-z0-9]+$/i.test(product.id)) return null;
+  const storeUrl = safePublicHttpsUrl(record(product.store).url) ?? safePublicHttpsUrl(product.store_url) ?? safePublicHttpsUrl(storefrontUrl);
   if (!storeUrl) return null;
   const base = new URL(storeUrl);
   // Only the store origin is used; queries/fragments/paths never become product routes.

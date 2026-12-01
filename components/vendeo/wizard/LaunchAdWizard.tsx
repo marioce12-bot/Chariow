@@ -4,7 +4,7 @@ import { localizeSystemMessage } from "@/lib/i18n/system-messages";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
-import { DEFAULT_WIZARD_STATE, wizardStateForDuplicate, wizardStateFromCampaign, type ChariowProductLite, type EditableCampaign, type WizardState } from "./types";
+import { DEFAULT_WIZARD_STATE, destinationUrlForProduct, wizardStateForDuplicate, wizardStateFromCampaign, type ChariowProductLite, type EditableCampaign, type WizardState } from "./types";
 import type { PlanId } from "@/lib/plans";
 import { Step1Product } from "./Step1Product";
 import { Step2NetworkCreative, type Step2FooterState } from "./Step2NetworkCreative";
@@ -86,7 +86,7 @@ export function LaunchAdWizard({ storeId, onClose, onLaunched, initialProduct, e
       ? wizardStateFromCampaign(editCampaign, storeId)
       : duplicateCampaign
         ? wizardStateForDuplicate(duplicateCampaign, storeId)
-        : { ...DEFAULT_WIZARD_STATE, storeId, product: initialProduct ?? null, destinationUrl: initialProduct?.urlIsFallback ? "" : initialProduct?.url ?? "" }
+        : { ...DEFAULT_WIZARD_STATE, storeId, product: initialProduct ?? null, destinationUrl: destinationUrlForProduct(initialProduct) }
   ));
   const [step2Footer, setStep2Footer] = useState<Step2FooterState | null>(null);
   const [channelReady, setChannelReady] = useState(false);
