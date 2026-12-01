@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { askOpenRouter, OpenRouterApiError } from "@/lib/ai/openrouter";
 import { getChariowSnapshot, serializeChariowContext } from "@/lib/chariow/analytics";
+import { getChariowApiErrorDetails, retryAfterHeader } from "@/lib/chariow/api-errors";
 import { cleanAiText } from "@/lib/ai/format";
 import { calculateProfitabilityAggregate } from "@/lib/profitability-aggregates";
 import { buildDiagnosticReports } from "@/lib/meta/diagnostic-server";
@@ -125,7 +126,7 @@ export async function POST(request: Request) {
   const storeId = body?.store_id || null;
   const { data: stores } = await supabase
     .from("stores")
-    .select("id, platform, mcp_url, access_token_encrypted, store_name")
+    .select("id, platform, chariow_api_key_encrypted, store_name")
     .eq("user_id", user.id)
     .eq("is_active", true)
     .in("platform", ["chariow", "shopify"]);
@@ -185,6 +186,7 @@ export async function POST(request: Request) {
   const MAX_CONTEXT_CHARS = 9_000;
   let context = "Aucune boutique n'est encore connectée.";
   let campaignCatalogContext = "";
+  let chariowRetryAfter: string | undefined;
   const campaignCatalog: ChatCatalogProduct[] = [];
 
   if (stores && stores.length > 0) {
@@ -215,14 +217,16 @@ export async function POST(request: Request) {
             return clip(`--- Boutique : ${store.store_name} ---\n${serializeChariowContext(snapshot)}`);
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
+            const apiError = getChariowApiErrorDetails(error);
             console.error(`${store.platform === "shopify" ? "Shopify" : "Chariow"} analytics error`, message);
-            if (message.includes("401")) {
-              await supabase
-                .from("stores")
-                .update({ connection_status: "expired", connection_error: null, last_verified_at: new Date().toISOString() })
-                .eq("id", store.id)
-                .eq("user_id", user.id);
-              return `--- Boutique : ${store.store_name} ---\nConnexion expirée, reconnecte cette boutique pour inclure ses données. Ne fabrique aucun chiffre.`;
+            if (apiError?.status === 401 || message === "Reconnecte ta boutique avec une nouvelle clé API Chariow") {
+              await supabase.from("stores").update({ connection_status: "expired", connection_error: "Reconnecte ta boutique avec une nouvelle clé", last_verified_at: new Date().toISOString() }).eq("id", store.id).eq("user_id", user.id);
+              return `--- Boutique : ${store.store_name} ---\nReconnecte ta boutique avec une nouvelle clé pour inclure ses données. Ne fabrique aucun chiffre.`;
+            }
+            if (apiError?.status === 403) return `--- Boutique : ${store.store_name} ---\n${apiError.message} Scopes manquants : ${apiError.missingScopes.length ? apiError.missingScopes.join(", ") : "non précisés par l'API"}. Ne fabrique aucun chiffre.`;
+            if (apiError?.status === 429) {
+              chariowRetryAfter ??= retryAfterHeader(error);
+              return `--- Boutique : ${store.store_name} ---\n${apiError.message} Ne fabrique aucun chiffre.`;
             }
             return `--- Boutique : ${store.store_name} ---\nDonnées momentanément indisponibles. Ne fabrique aucun chiffre.`;
           }
@@ -460,5 +464,5 @@ export async function POST(request: Request) {
   const { data: assistant, error: assistantError } = await supabase.from("messages").insert({ user_id: user.id, store_id: storeId, role: "assistant", content: answer, conversation_id: conversationId }).select("id, role, content, attachments, created_at").single();
   if (assistantError) return NextResponse.json({ error: assistantError.message }, { status: 500 });
   await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
-  return NextResponse.json({ message: assistant, conversationId, conversationTitle, usage: { free_used: quota.free_messages_used, free_limit: quota.free_messages_limit, used: quota.messages_used_this_month, limit: quota.messages_limit, trial_active: quota.trial_ends_at, status: quota.status, plan: quota.plan } });
+  return NextResponse.json({ message: assistant, conversationId, conversationTitle, usage: { free_used: quota.free_messages_used, free_limit: quota.free_messages_limit, used: quota.messages_used_this_month, limit: quota.messages_limit, trial_active: quota.trial_ends_at, status: quota.status, plan: quota.plan } }, { headers: chariowRetryAfter ? { "Retry-After": chariowRetryAfter } : undefined });
 }

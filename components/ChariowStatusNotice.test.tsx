@@ -17,14 +17,14 @@ describe("ChariowStatusNotice", () => {
 
   it("does not show an expired notice when a Chariow store is connected", () => {
     expect(shouldShowExpiredChariowNotice([
-      { id: "store-1", platform: "chariow", connection_status: "connected" },
+      { id: "store-1", platform: "chariow", connection_status: "connected", has_api_key: true },
     ])).toBe(false);
   });
 
   it("does not show an expired notice when another Chariow store remains connected", () => {
     expect(shouldShowExpiredChariowNotice([
       { id: "store-1", platform: "chariow", connection_status: "expired" },
-      { id: "store-2", platform: "chariow", connection_status: "connected" },
+      { id: "store-2", platform: "chariow", connection_status: "connected", has_api_key: true },
     ])).toBe(false);
   });
 

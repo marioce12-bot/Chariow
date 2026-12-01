@@ -1,8 +1,6 @@
-import { ChariowMcpClient } from "./mcp-client";
-import { collectChariowPages, collectionRows } from "./pagination";
 import { decryptSecret } from "@/lib/crypto";
+import { listChariowPages } from "./api-client";
 import { isConfirmedChariowSaleStatus } from "./sales";
-
 export type SaleCandidate = { id: string; occurred_at: string };
 const obj = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export function confirmedCandidates(rows: unknown[], now = Date.now()): SaleCandidate[] {
@@ -18,15 +16,14 @@ export function confirmedCandidates(rows: unknown[], now = Date.now()): SaleCand
   }
   return out;
 }
-
-export async function fetchCelebrationSales(store: { mcp_url: string | null; access_token_encrypted: string | null }, opts?: { from?: string }) {
-  if (!store.mcp_url) throw new Error("Missing Chariow MCP URL");
-  const client = new ChariowMcpClient({ endpoint: store.mcp_url, accessToken: store.access_token_encrypted ? decryptSecret(store.access_token_encrypted) : undefined });
-  await client.initialize();
-  const result = await collectChariowPages((args) => client.callTool("list_sales", args), opts?.from ? { start_date: opts.from } : {});
-  if (!result.coverage.complete) throw new Error("Incomplete Chariow sales coverage");
+export async function fetchCelebrationSales(
+  store: { chariow_api_key_encrypted: string | null },
+  opts?: { from?: string; to?: string },
+) {
+  if (!store.chariow_api_key_encrypted) throw new Error("Reconnecte ta boutique avec une nouvelle clé");
+  const apiKey = decryptSecret(store.chariow_api_key_encrypted);
+  const result = await listChariowPages(apiKey, "sales", { from: opts?.from, to: opts?.to });
+  if (!result.coverage.complete) throw new Error("Couverture des ventes Chariow incomplète");
+  // Only the minimal id/time candidates leave memory; no customer fields are read or persisted.
   return confirmedCandidates(result.data);
 }
-
-// Keep shape validation explicit at the trust boundary; rows are never read from analytics/cache.
-export function rowsForTest(value: unknown) { return collectionRows(value); }

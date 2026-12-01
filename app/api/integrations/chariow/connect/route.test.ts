@@ -40,6 +40,7 @@ describe("Chariow OAuth connection start", () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubEnv("CHARIOW_OAUTH_ENABLED", "true");
     vi.stubEnv("CHARIOW_OAUTH_REDIRECT_URI", redirectUri);
     vi.stubEnv("CHARIOW_OAUTH_CLIENT_ID", "static-client-id");
     mocks.resolveUserMaxStores.mockResolvedValue(3);
@@ -82,6 +83,15 @@ describe("Chariow OAuth connection start", () => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  it("does not start OAuth unless the explicit feature flag is enabled", async () => {
+    vi.stubEnv("CHARIOW_OAUTH_ENABLED", "false");
+    const response = await GET(request());
+    expect(response.status).toBe(410);
+    expect(await response.json()).toMatchObject({ code: "CHARIOW_API_KEY_REQUIRED" });
+    expect(mocks.requireUser).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("sends application_type=web and falls back to the configured static client after invalid_redirect_uri", async () => {

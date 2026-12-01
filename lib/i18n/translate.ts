@@ -3,6 +3,7 @@ import { translations } from "./translations";
 import { uiTranslations } from "./ui";
 import { featureTranslations } from "./features";
 import { maintenanceTranslations } from "./maintenance-copy";
+import { chariowApiKeyTranslations } from "./chariow-api-key-copy";
 
 export type TranslationVariables = Record<string, string | number>;
 
@@ -20,9 +21,11 @@ export function translate(locale: Locale, key: string, vars?: TranslationVariabl
   const raw = getText(translations[locale], key)
     ?? getText(uiTranslations[locale], key)
     ?? getText(maintenanceTranslations[locale], key)
+    ?? getText(chariowApiKeyTranslations[locale], key)
     ?? getText(featureTranslations[locale], key)
     ?? getText(translations.fr, key)
     ?? getText(uiTranslations.fr, key)
+    ?? getText(chariowApiKeyTranslations.fr, key)
     ?? getText(featureTranslations.fr, key)
     ?? key;
   if (!vars) return raw;

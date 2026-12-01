@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ notify: vi.fn(), snapshot: vi.fn(), invalidate: vi.fn(), invalidateProducts: vi.fn(), invalidateStoreList: vi.fn(), store: { id: "s1", user_id: "u1", store_name: "Boutique", connected_at: "2026-10-01T00:00:00Z" }, upserts: [] as unknown[] }));
+const m = vi.hoisted(() => ({ notify: vi.fn(), snapshot: vi.fn(), invalidate: vi.fn(), invalidateProducts: vi.fn(), invalidateStoreList: vi.fn(), store: { id: "s1", user_id: "u1", store_name: "Boutique", connected_at: "2026-10-01T00:00:00Z", chariow_api_key_encrypted: "encrypted-key" }, upserts: [] as unknown[] }));
 vi.mock("@/lib/chariow/sale-notifications", () => ({ notifyChariowSales: m.notify }));
 vi.mock("@/lib/chariow/analytics", () => ({ getChariowSnapshot: m.snapshot }));
 vi.mock("@/lib/attribution/auto-map", () => ({ autoMapChariowCampaigns: vi.fn(async () => 0) }));

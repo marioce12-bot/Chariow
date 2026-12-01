@@ -25,6 +25,7 @@ describe("Chariow OAuth callback client ID binding", () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubEnv("CHARIOW_OAUTH_ENABLED", "true");
     vi.stubEnv("CHARIOW_OAUTH_REDIRECT_URI", redirectUri);
     vi.stubEnv("CHARIOW_OAUTH_CLIENT_ID", "different-environment-client-id");
 
@@ -76,5 +77,16 @@ describe("Chariow OAuth callback client ID binding", () => {
       code_verifier: "decrypted-verifier",
     }));
     expect(tokenRequest.client_id).not.toBe("different-environment-client-id");
+  });
+
+  it("does not process OAuth callbacks unless the explicit feature flag is enabled", async () => {
+    vi.stubEnv("CHARIOW_OAUTH_ENABLED", "false");
+    const response = await GET(new Request("https://www.vendeo-studio.site/api/integrations/chariow/callback?code=code&state=state"));
+    expect(response.status).toBe(307);
+    const location = new URL(response.headers.get("location")!);
+    expect(location.pathname).toBe("/dashboard");
+    expect(location.searchParams.get("chariow")).toBe("api-key-required");
+    expect(mocks.requireUser).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

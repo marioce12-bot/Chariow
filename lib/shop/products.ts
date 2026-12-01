@@ -1,9 +1,8 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret } from "@/lib/crypto";
-import { ChariowMcpClient } from "@/lib/chariow/mcp-client";
+import { requestChariowApi, listChariowPages } from "@/lib/chariow/api-client";
 import { normalizeChariowSnapshot } from "@/lib/chariow/analytics";
-import { collectChariowPages } from "@/lib/chariow/pagination";
 import { isProductId } from "./config";
 import { clip, safeHttpsUrl, sanitizePlainText } from "./text";
 
@@ -25,7 +24,7 @@ export async function fetchStoreProducts(storeId: string): Promise<ShopProduct[]
   const admin = createAdminClient();
   const { data: store } = await admin
     .from("stores")
-    .select("mcp_url, access_token_encrypted, platform, is_active")
+    .select("platform, is_active, chariow_api_key_encrypted")
     .eq("id", storeId)
     .maybeSingle();
   if (!store || !store.is_active) throw new Error("Boutique indisponible");
@@ -45,14 +44,16 @@ export async function fetchStoreProducts(storeId: string): Promise<ShopProduct[]
         currency: currency ? String(currency).slice(0, 8) : null, image: safeHttpsUrl(product.featuredImage?.url ?? product.image), url: safeHttpsUrl(product.onlineStoreUrl) }];
     });
   }
-  if (store.platform !== "chariow" || !store.mcp_url) throw new Error("Boutique indisponible");
-  const accessToken = store.access_token_encrypted ? decryptSecret(store.access_token_encrypted) : undefined;
-  const client = new ChariowMcpClient({ endpoint: store.mcp_url, accessToken });
-  await client.initialize();
-  const [storeInfo, products] = await Promise.all([client.callTool("get_store"), collectChariowPages((args) => client.callTool("list_products", args))]);
+  if (store.platform !== "chariow") throw new Error("Boutique indisponible");
+  if (!store.chariow_api_key_encrypted) throw new Error("Reconnecte ta boutique avec une nouvelle clé");
+  const apiKey = decryptSecret(store.chariow_api_key_encrypted);
+  const [storeInfo, products] = await Promise.all([
+    requestChariowApi(apiKey, "/store"),
+    listChariowPages(apiKey, "products"),
+  ]);
   if (!products.coverage.complete) throw new Error(products.coverage.reason ?? "Catalogue Chariow incomplet");
   const day = new Date().toISOString().slice(0, 10);
-  const normalized = normalizeChariowSnapshot({ store: storeInfo, products: { data: products.data } }, { from: day, to: day });
+  const normalized = normalizeChariowSnapshot({ store: storeInfo, products: { data: products.data }, sales: { data: [] } }, { from: day, to: day });
   const result: ShopProduct[] = [];
   for (const product of normalized.products) {
     if (!isProductId(product.id)) continue;

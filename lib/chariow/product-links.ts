@@ -1,6 +1,6 @@
 import { resolveChariowProductUrl } from "./product-urls";
 import { decryptSecret } from "@/lib/crypto";
-import { ChariowMcpClient } from "./mcp-client";
+import { listChariowPages } from "./api-client";
 
 export type RecoveryLinkProduct = {
   id: string;
@@ -9,33 +9,15 @@ export type RecoveryLinkProduct = {
   urlIsFallback?: boolean;
 };
 
-/** Fetch only the product catalog, following Chariow cursor pagination (no analytics/sales calls). */
+/** Fetch only the product catalog through REST, following every Chariow cursor page. */
 export async function loadRecoveryProducts(store: {
-  mcp_url: string | null;
-  access_token_encrypted: string | null;
+  chariow_api_key_encrypted: string | null;
 }): Promise<RecoveryLinkProduct[]> {
-  if (!store.mcp_url) return [];
-  const client = new ChariowMcpClient({
-    endpoint: store.mcp_url,
-    accessToken: store.access_token_encrypted ? decryptSecret(store.access_token_encrypted) : undefined,
-  });
-  await client.initialize();
-  const rows: unknown[] = [];
-  let cursor: string | undefined;
-  const seen = new Set<string>();
-  for (let page = 0; page < 20; page++) {
-    const result = await client.callTool("list_products", { per_page: 100, ...(cursor ? {cursor} : {}) });
-    const source = record(result);
-    const batch = Array.isArray(result) ? result : [source.data, source.items, source.products, source.results].find(Array.isArray) as unknown[] | undefined ?? [];
-    rows.push(...batch);
-    const pagination = record(source.pagination);
-    const next = pagination.next_cursor;
-    if (pagination.has_more_pages === false || typeof next !== "string" || !next) break;
-    if (seen.has(next) || page === 19) throw new Error("Catalogue Chariow incomplet : pagination à vérifier");
-    seen.add(next);
-    cursor = next;
-  }
-  return rows.map((value) => {
+  if (!store.chariow_api_key_encrypted) return [];
+  const apiKey = decryptSecret(store.chariow_api_key_encrypted);
+  const catalogue = await listChariowPages(apiKey, "products");
+  if (!catalogue.coverage.complete) throw new Error(catalogue.coverage.reason ?? "Catalogue Chariow incomplet");
+  return catalogue.data.map((value) => {
     const product = record(value);
     const id = product.id ?? product.uuid;
     return {

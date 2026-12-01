@@ -16,6 +16,9 @@ function sanitizeErrorMessage(message: string) {
 }
 
 export async function GET(request: Request) {
+  if (process.env.CHARIOW_OAUTH_ENABLED !== "true") {
+    return NextResponse.redirect(new URL("/dashboard?chariow=api-key-required", request.url));
+  }
   const { supabase, user, response } = await requireUser({ allowUnsubscribed: true });
   if (!user) return response;
 

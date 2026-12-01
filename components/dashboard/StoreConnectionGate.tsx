@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ExternalLink, ShieldCheck, Store } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, Store } from "lucide-react";
 import { useI18n } from "@/lib/i18n/i18n";
-import { useMaintenanceNotice } from "@/components/MaintenanceNoticeContext";
 import type { StoreData } from "./shared";
+import { ChariowApiKeyFlow } from "./ChariowApiKeyFlow";
 import "@/app/store-connection-gate.css";
 
 export const STORE_ONBOARDING_STORAGE_KEY = "vendeo_store_onboarding_v1";
@@ -20,16 +20,11 @@ function readSavedStep(): StoreOnboardingStep {
 }
 
 export function hasConnectedChariowStore(stores: StoreData[]) {
-  return stores.some(store => store.platform === "chariow" && store.connection_status === "connected");
+  return stores.some(store => store.platform === "chariow" && store.is_active && store.connection_status === "connected" && store.has_api_key === true);
 }
 
 export function hasConnectedCommerceStore(stores: StoreData[]) {
   return hasConnectedChariowStore(stores) || stores.some(store => store.platform === "shopify" && store.connection_status === "connected" && store.is_active);
-}
-
-export function getChariowConnectTarget(stores: StoreData[]) {
-  const existing = stores.find(store => store.platform === "chariow" && store.connection_status !== "connected");
-  return existing ? `/api/integrations/chariow/connect?store_id=${encodeURIComponent(existing.id)}` : "/api/integrations/chariow/connect";
 }
 
 export function shouldShowStoreConnectionGate({
@@ -48,16 +43,12 @@ export function shouldShowStoreConnectionGate({
   return !loading && !loadFailed && !offline && !subscriptionExpired && !hasConnectedCommerceStore(stores);
 }
 
-export function StoreConnectionGate({ stores, failed, onSignOut, onConnectStart }: { stores: StoreData[]; failed: boolean; onSignOut: () => void; onConnectStart?: () => void | Promise<void> }) {
-  const { locale, t } = useI18n();
-  const maintenance = useMaintenanceNotice();
+export function StoreConnectionGate({ stores, failed, onSignOut, onConnectStart, onStoreConnected }: { stores: StoreData[]; failed: boolean; onSignOut: () => void; onConnectStart?: () => void | Promise<void>; onStoreConnected?: () => void | Promise<void> }) {
+  const { locale } = useI18n();
   const en = locale === "en";
-  const maintenanceMessage = en ? maintenance.message_en : maintenance.message_fr;
   const dialog = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState<StoreOnboardingStep>("choice");
   const [stepRestored, setStepRestored] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     setStep(readSavedStep());
@@ -82,22 +73,9 @@ export function StoreConnectionGate({ stores, failed, onSignOut, onConnectStart 
     return () => { document.body.style.overflow = overflow; previous?.focus(); };
   }, []);
 
-  async function connect() {
-    if (busy || maintenance.enabled) return;
-    setBusy(true);
-    setError("");
-    try {
-      const target = getChariowConnectTarget(stores);
-      if (!target.includes("store_id=")) {
-        const response = await fetch("/api/integrations/chariow/connect/check");
-        if (!response.ok) throw new Error("connection-check");
-      }
-      try { await onConnectStart?.(); } catch { /* OAuth should still proceed if onboarding persistence fails. */ }
-      window.location.assign(target);
-    } catch {
-      setError(en ? "Unable to start the connection. Check your connection and try again." : "Impossible de démarrer la connexion. Vérifie ta connexion et réessaie.");
-      setBusy(false);
-    }
+  async function startConnection() {
+    try { await onConnectStart?.(); } catch { /* Keep the API-key flow available if onboarding tracking is offline. */ }
+    setStep("connect");
   }
 
   const title = step === "choice"
@@ -126,7 +104,7 @@ export function StoreConnectionGate({ stores, failed, onSignOut, onConnectStart 
       {step === "choice" ? <>
         <p id="store-connect-description">{en ? "Tell us where you are with your store. If you have not created one yet, we will guide you before you connect it." : "Dis-nous où tu en es. Si tu n’as pas encore créé ta boutique, nous te guiderons avant de la connecter."}</p>
         <div className="store-platform-options">
-          <button className="store-platform-option" type="button" onClick={() => setStep("connect")}>
+          <button className="store-platform-option" type="button" onClick={() => void startConnection()}>
             <span className="store-platform-logo"><img src="/logos/chariow-mark.svg" alt="" width={36} height={36} /></span>
             <span><strong>{en ? "I already have a store" : "J’ai déjà une boutique"}</strong><small>{en ? "Connect my Chariow store to Vendeo" : "Connecter ma boutique Chariow à Vendeo"}</small></span>
             <ArrowRight size={18} aria-hidden="true" />
@@ -158,17 +136,14 @@ export function StoreConnectionGate({ stores, failed, onSignOut, onConnectStart 
       </> : null}
 
       {step === "connect" ? <>
-        <p id="store-connect-description">{en ? "Authorize Vendeo to access your store and products. You will be redirected to Chariow securely." : "Autorise Vendeo à accéder à ta boutique et à tes produits. Tu seras redirigé vers Chariow de façon sécurisée."}</p>
-        {(error || failed) && !maintenance.enabled && <p className="store-connection-error" role="alert">{error || (en ? "The connection was not completed. You can safely try again." : "La connexion n’a pas abouti. Tu peux réessayer en toute sécurité.")}</p>}
-        <div className="store-platform-options">
-          <button className={`store-platform-option${maintenance.enabled ? " store-platform-option-maintenance" : ""}`} type="button" aria-label="Chariow" disabled={busy || maintenance.enabled} onClick={() => void connect()}>
-            <span className="store-platform-logo"><img src="/logos/chariow-mark.svg" alt="" width={36} height={36} /></span>
-            <span><strong>Chariow</strong><small>{maintenance.enabled ? maintenanceMessage || t("maintenanceNotice.message") : busy ? (en ? "Connecting…" : "Connexion…") : (en ? "Connect your Chariow store" : "Connecte ta boutique Chariow")}</small></span>
-            {!maintenance.enabled && <ArrowRight size={18} aria-hidden="true" />}
-          </button>
-        </div>
-        <span className="store-connection-reassurance"><ShieldCheck size={15} aria-hidden="true" />{en ? "Secure connection, with your permission" : "Connexion sécurisée, avec ton autorisation"}</span>
-        <button className="store-connection-back" type="button" disabled={busy} onClick={() => setStep("choice")}><ArrowLeft size={15} />{en ? "Back" : "Retour"}</button>
+        {failed && <p className="store-connection-error" role="alert">{en ? "The previous connection did not complete. Create or paste your Chariow API key to reconnect." : "La connexion précédente n’a pas abouti. Crée ou colle ta clé API Chariow pour reconnecter ta boutique."}</p>}
+        <ChariowApiKeyFlow
+          embedded
+          storeId={stores.find((store) => store.platform === "chariow" && store.is_active && !store.has_api_key && ["pending", "failed", "expired", "revoked"].includes(store.connection_status ?? ""))?.id ?? null}
+          onConnected={() => { void onStoreConnected?.(); }}
+          onCancel={() => setStep("choice")}
+        />
+        <button className="store-connection-back" type="button" onClick={() => setStep("choice")}><ArrowLeft size={15} />{en ? "Back" : "Retour"}</button>
       </> : null}
 
       <button className="store-connection-signout" type="button" onClick={onSignOut}>{en ? "Sign out" : "Se déconnecter"}</button>

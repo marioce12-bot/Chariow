@@ -78,6 +78,8 @@ export type StoreData = {
   connected_at?: string | null;
   logo_url?: string | null;
   image?: string | null;
+  has_api_key?: boolean;
+  chariow_store_id?: string | null;
 };
 
 export type SubscriptionData = {
