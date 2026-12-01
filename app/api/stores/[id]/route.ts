@@ -16,6 +16,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     is_active: false,
     access_token_encrypted: null,
     refresh_token_encrypted: null,
+    chariow_api_key_encrypted: null,
     token_type: null,
     token_expires_at: null,
     connected_scopes: null,

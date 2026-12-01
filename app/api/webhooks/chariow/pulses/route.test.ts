@@ -26,7 +26,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (tabl
     return { error: null };
   },
   delete: () => ({ eq: async (_key: string, id: string) => { m.events.delete(id); m.deletes.push(id); return { error: null }; } }),
-  select: () => { const query = { eq: (key: string, value: unknown) => { m.filters.push([table, key, value]); return query; }, maybeSingle: async () => ({ data: m.store, error: m.storeError }) }; return query; },
+  select: () => { const query = { eq: (key: string, value: unknown) => { m.filters.push([table, key, value]); return query; }, in: (key: string, value: unknown) => { m.filters.push([table, key, value]); return query; }, maybeSingle: async () => ({ data: m.store, error: m.storeError }) }; return query; },
 }) }) }));
 import { POST } from "./route";
 const fixtureSecret = "local-webhook-test-fixture-not-live";
@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   m.events = new Map(); m.sales = new Map(); m.signals = new Map(); m.signalInserts = 0; m.filters = []; m.upserts = []; m.deletes = []; m.steps = [];
   m.eventError = null; m.saleError = null; m.signalError = null; m.storeError = null;
-  m.store = { id: "store-1", user_id: "owner-1", store_name: "Fixture store", chariow_store_id: "native-1" };
+  m.store = { id: "store-1", user_id: "owner-1", store_name: "Fixture store", chariow_store_id: "native-1", connection_status: "connected" };
   m.notify.mockImplementation(async () => { m.steps.push("notify"); });
   m.invalidate.mockImplementation(() => { m.steps.push("invalidate"); });
   m.invalidateProducts.mockImplementation(() => { m.steps.push("products"); });
@@ -63,7 +63,13 @@ describe("Signed Chariow sale webhook", () => {
     expect(m.upserts.find(value => value.table === "chariow_sales").row.raw_payload).toEqual({ event_id: "event-1", store_id: "store-1", user_id: "owner-1", status: "paid", amount: 42, currency: "EUR", product_id: null, product_name: null, created_at: "2026-11-01T08:00:00.000Z" });
     expect(m.notify.mock.calls[0][0].user_id).toBe("owner-1");
     expect(m.filters).toContainEqual(["stores", "is_active", true]);
-    expect(m.filters).toContainEqual(["stores", "connection_status", "connected"]);
+    expect(m.filters).toContainEqual(["stores", "connection_status", ["connected", "expired"]]);
+  });
+  it("continues receiving signed Pulses for an active expired store during reconnection", async () => {
+    m.store = { ...m.store, connection_status: "expired" };
+    expect((await POST(request())).status).toBe(200);
+    expect(m.filters).toContainEqual(["stores", "connection_status", ["connected", "expired"]]);
+    expect(m.sales.size).toBe(1);
   });
   it("never persists contact, address, IP, or secret-like fields from a signed provider payload", async () => {
     const hostile = event({ id: "event-private", data: {
