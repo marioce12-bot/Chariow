@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildInterestSearchQueries, buildMetaAudienceFields, normalizeInterestLabel, pickBestMetaInterest, rankMetaInterestCandidates, resolveExactMetaInterests, sanitizeMetaTargeting, stripInterestDisambiguation } from "./meta-targeting";
+import { buildInterestSearchQueries, buildMetaAudienceFields, normalizeInterestLabel, pickBestMetaInterest, rankMetaInterestCandidates, pickLocalesForLanguage, resolveExactMetaInterests, sanitizeMetaTargeting, stripInterestDisambiguation } from "./meta-targeting";
 
 describe("sanitizeMetaTargeting", () => {
   it("strips only one final parenthetical disambiguation group", () => {
@@ -176,5 +176,27 @@ describe("meta locales targeting", () => {
   it("sends locale ids to Meta only when languages are chosen", () => {
     expect(buildMetaAudienceFields({ gender: null, interests: [], locales: [{ key: 9, name: "Français (France)" }] })).toEqual({ locales: [9] });
     expect(buildMetaAudienceFields({ gender: null, interests: [], locales: [] })).toEqual({});
+  });
+});
+
+describe("pickLocalesForLanguage", () => {
+  const results = [
+    { key: 6, name: "English (US)" },
+    { key: 24, name: "English (UK)" },
+    { key: 9, name: "French (France)" },
+    { key: 6, name: "English (US)" },
+    { key: 77, name: "Pidgin English" },
+  ];
+
+  it("adds every variant that starts with the language and ignores the others", () => {
+    expect(pickLocalesForLanguage("English", results)).toEqual([{ key: 6, name: "English (US)" }, { key: 24, name: "English (UK)" }]);
+    expect(pickLocalesForLanguage("english", results)).toHaveLength(2);
+    expect(pickLocalesForLanguage("", results)).toEqual([]);
+  });
+
+  it("skips languages already chosen and respects the 10-language limit", () => {
+    expect(pickLocalesForLanguage("English", results, [{ key: 6, name: "English (US)" }])).toEqual([{ key: 24, name: "English (UK)" }]);
+    const nine = Array.from({ length: 9 }, (_, index) => ({ key: 100 + index, name: `Autre ${index}` }));
+    expect(pickLocalesForLanguage("English", results, nine)).toEqual([{ key: 6, name: "English (US)" }]);
   });
 });
