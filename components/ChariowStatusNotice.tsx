@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n/i18n";
+import { ChariowApiKeyFlow } from "@/components/dashboard/ChariowApiKeyFlow";
 
 const STATUS_COOKIE = "vendeo_chariow_status";
 
@@ -21,7 +22,7 @@ const MESSAGES_FR: Record<Status, NoticeMessage> = {
   },
   expired: {
     title: "La connexion à Chariow a expiré",
-    text: "Reconnecte ta boutique pour retrouver tes produits et tes chiffres.",
+    text: "Reconnecte ta boutique avec une nouvelle clé API pour retrouver tes produits et tes chiffres.",
     action: "Reconnecter",
   },
 };
@@ -39,7 +40,7 @@ const MESSAGES_EN: Record<Status, NoticeMessage> = {
   },
   expired: {
     title: "Your Chariow connection has expired",
-    text: "Reconnect your store to restore your products and figures.",
+    text: "Reconnect your store with a new API key to restore your products and figures.",
     action: "Reconnect",
   },
 };
@@ -48,11 +49,11 @@ export function getChariowNoticeMessage(status: Status, locale: string): NoticeM
   return locale === "en" ? MESSAGES_EN[status] : MESSAGES_FR[status];
 }
 
-type StoreRow = { id: string; platform?: string; connection_status?: string };
+type StoreRow = { id: string; platform?: string; connection_status?: string; has_api_key?: boolean };
 
 export function shouldShowExpiredChariowNotice(stores: StoreRow[]) {
   const chariowStores = stores.filter((store) => store.platform === "chariow");
-  return chariowStores.length > 0 && !chariowStores.some((store) => store.connection_status === "connected");
+  return chariowStores.length > 0 && !chariowStores.some((store) => store.connection_status === "connected" && store.has_api_key === true);
 }
 
 function clearStatusCookie() {
@@ -75,6 +76,7 @@ export default function ChariowStatusNotice() {
   const [dismissed, setDismissed] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
+  const [flowStoreId, setFlowStoreId] = useState<string | null | false>(false);
 
   useEffect(() => {
     let alive = true;
@@ -126,7 +128,7 @@ export default function ChariowStatusNotice() {
   // « Réessayer » teste vraiment Chariow :
   //  - il répond et les données arrivent  -> on recharge la page pour les afficher ;
   //  - il ne répond toujours pas          -> on le dit, sans relancer une connexion vouée à l'échec ;
-  //  - connexion expirée / absente        -> on relance la connexion OAuth Chariow.
+  //  - connexion expirée / absente        -> on ouvre le nouveau parcours par clé API.
   async function retry() {
     setBusy(true);
     setInfo(null);
@@ -144,10 +146,8 @@ export default function ChariowStatusNotice() {
       const storesData = storesResponse.ok ? await storesResponse.json().catch(() => ({})) : {};
       const stores: StoreRow[] = Array.isArray(storesData.stores) ? storesData.stores : [];
       const chariowStores = stores.filter((store) => store.platform === "chariow");
-      const target = chariowStores.find((store) => store.connection_status !== "connected") ?? chariowStores[0];
-      window.location.href = target
-        ? `/api/integrations/chariow/connect?store_id=${encodeURIComponent(target.id)}`
-        : "/api/integrations/chariow/connect";
+      const target = chariowStores.find((store) => store.connection_status !== "connected" || store.has_api_key !== true) ?? chariowStores[0];
+      setFlowStoreId(target?.id ?? null);
     } catch {
       setInfo(en ? "Unable to reach the server. Check your internet connection." : "Impossible de joindre le serveur. Vérifie ta connexion internet.");
     } finally {
@@ -159,6 +159,7 @@ export default function ChariowStatusNotice() {
   const message = getChariowNoticeMessage(status, locale);
 
   return (
+    <>
     <div
       role="alert"
       style={{
@@ -199,5 +200,11 @@ export default function ChariowStatusNotice() {
         </button>
       </div>
     </div>
+    {flowStoreId !== false && <ChariowApiKeyFlow
+      storeId={flowStoreId}
+      onCancel={() => setFlowStoreId(false)}
+      onConnected={() => { setFlowStoreId(false); clearStatusCookie(); window.location.reload(); }}
+    />}
+    </>
   );
 }

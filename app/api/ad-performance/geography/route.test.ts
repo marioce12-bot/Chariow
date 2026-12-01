@@ -6,9 +6,9 @@ import { GET } from "./route";
 let query: any;
 beforeEach(() => {
   vi.clearAllMocks();
-  query = { select: vi.fn(() => query), eq: vi.fn((...args) => { mocks.eq(...args); return query; }), maybeSingle: vi.fn().mockResolvedValue({ data: { id: "store-1", platform: "chariow", connection_status: "connected", mcp_url: "https://mock.invalid/mcp", access_token_encrypted: null }, error: null }) };
+  query = { select: vi.fn(() => query), eq: vi.fn((...args) => { mocks.eq(...args); return query; }), maybeSingle: vi.fn().mockResolvedValue({ data: { id: "store-1", platform: "chariow", connection_status: "connected", chariow_api_key_encrypted: "encrypted-key" }, error: null }) };
   mocks.requireUser.mockResolvedValue({ user: { id: "user-1" }, supabase: { from: vi.fn(() => query) } });
-  mocks.load.mockResolvedValue({ period: { from: "2026-10-01", to: "2026-10-24" }, visitsByLocation: [], salesByCountry: null, conversionByCountry: null });
+  mocks.load.mockResolvedValue({ period: { from: "2026-10-01", to: "2026-10-24" }, visitsByLocation: null, salesByCountry: null, conversionByCountry: null });
 });
 const request = (suffix = "") => new Request(`https://example.invalid/api/ad-performance/geography${suffix}`);
 describe("GET /api/ad-performance/geography", () => {
@@ -28,7 +28,7 @@ describe("GET /api/ad-performance/geography", () => {
   it("requires connected Chariow store and returns normalized analytics", async () => {
     const response = await GET(request("?store_id=store-1&from=2026-10-01&to=2026-10-24"));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ visitsByLocation: [], salesByCountry: null, conversionByCountry: null });
+    expect(await response.json()).toMatchObject({ visitsByLocation: null, salesByCountry: null, conversionByCountry: null });
     expect(mocks.load).toHaveBeenCalledWith(expect.objectContaining({ id: "store-1" }), { from: "2026-10-01", to: "2026-10-24" });
   });
   it("rejects invalid periods before store lookup", async () => {
@@ -37,7 +37,7 @@ describe("GET /api/ad-performance/geography", () => {
     expect(query.maybeSingle).not.toHaveBeenCalled();
   });
   it("refuses disconnected stores", async () => {
-    query.maybeSingle.mockResolvedValue({ data: { id: "store-1", platform: "chariow", connection_status: "expired", mcp_url: "https://mock.invalid" }, error: null });
+    query.maybeSingle.mockResolvedValue({ data: { id: "store-1", platform: "chariow", connection_status: "expired", chariow_api_key_encrypted: null }, error: null });
     expect((await GET(request("?store_id=store-1"))).status).toBe(409);
     expect(mocks.load).not.toHaveBeenCalled();
   });

@@ -1,7 +1,31 @@
-import { describe, expect, it } from "vitest";
-import { getRecoveryPaymentUrl } from "./product-links";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ decryptSecret: vi.fn(), listChariowPages: vi.fn() }));
+vi.mock("@/lib/crypto", () => ({ decryptSecret: mocks.decryptSecret }));
+vi.mock("./api-client", () => ({ listChariowPages: mocks.listChariowPages }));
+import { getRecoveryPaymentUrl, loadRecoveryProducts } from "./product-links";
 
 const product = { id: "p-1", name: "Guide", url: "https://shop.example/guide" };
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.decryptSecret.mockReturnValue("sk_private_key");
+  mocks.listChariowPages.mockResolvedValue({ data: [{ id: "p-1", name: "Guide", url: "https://shop.example/guide" }], coverage: { complete: true, pages: 1 } });
+});
+
+describe("loadRecoveryProducts", () => {
+  it("decrypts the saved API key and reads the complete REST product catalog", async () => {
+    await expect(loadRecoveryProducts({ chariow_api_key_encrypted: "ciphertext" })).resolves.toEqual([{ id: "p-1", name: "Guide", url: "https://shop.example/guide", urlIsFallback: false }]);
+    expect(mocks.decryptSecret).toHaveBeenCalledWith("ciphertext");
+    expect(mocks.listChariowPages).toHaveBeenCalledWith("sk_private_key", "products");
+  });
+
+  it("does not call Chariow for a store without an API key", async () => {
+    await expect(loadRecoveryProducts({ chariow_api_key_encrypted: null })).resolves.toEqual([]);
+    expect(mocks.decryptSecret).not.toHaveBeenCalled();
+    expect(mocks.listChariowPages).not.toHaveBeenCalled();
+  });
+});
 
 describe("getRecoveryPaymentUrl", () => {
   it("prefers an explicit payment or checkout URL on the sale", () => {

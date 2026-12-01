@@ -15,8 +15,8 @@ vi.mock("@/lib/i18n/i18n", async () => {
 });
 const activeNotice: MaintenanceNoticeSettings = {
   enabled: true,
-  message_fr: "Mise à jour en cours : la connexion des boutiques Chariow est momentanément indisponible. Tes données sont en sécurité et le reste de Vendeo fonctionne normalement. Nous te prévenons dès que c'est rétabli.",
-  message_en: "Update in progress: connecting Chariow stores is temporarily unavailable. Your data is safe and the rest of Vendeo works normally. We'll let you know as soon as it's back.",
+  message_fr: "Nouvelle méthode de connexion Chariow : connecte ta boutique avec ta clé API en 1 minute.",
+  message_en: "New Chariow connection method: connect your store with your API key in 1 minute.",
 };
 const inactiveNotice = { ...activeNotice, enabled: false };
 let container: HTMLDivElement;
@@ -69,24 +69,25 @@ describe("bandeau de maintenance Chariow", () => {
     expect(container.textContent).toContain(activeNotice.message_en);
   });
 
-  it("replaces the onboarding Chariow action with a disabled notice and keeps Retour available", async () => {
+  it("keeps the API-key connection path available from onboarding while the information banner is active", async () => {
     await render(withNotice(activeNotice, <StoreConnectionGate stores={[]} failed onSignOut={() => {}} />));
     const chooseStore = [...container.querySelectorAll("button")].find((button) => button.textContent?.includes("J’ai déjà une boutique"))!;
     await act(async () => chooseStore.click());
-    const chariow = container.querySelector<HTMLButtonElement>('[aria-label="Chariow"]')!;
-    expect(chariow.disabled).toBe(true);
-    expect(chariow.textContent).toContain(activeNotice.message_fr);
-    expect(container.textContent).not.toContain("La connexion n’a pas abouti");
+    const haveKey = [...container.querySelectorAll("button")].find((button) => button.textContent?.includes("J’ai déjà ma clé"))!;
+    await act(async () => haveKey.click());
+    expect(container.querySelector('input[type="password"]')).not.toBeNull();
+    expect(container.textContent).toContain("Colle ta clé API Chariow");
     expect([...container.querySelectorAll("button")].some((button) => button.textContent?.includes("Retour"))).toBe(true);
   });
 
-  it("disables the Chariow platform choice in the store dialog during maintenance", async () => {
+  it("keeps the Chariow platform choice enabled in the store dialog while the banner explains the API-key method", async () => {
     const onChoose = vi.fn();
     await render(withNotice(activeNotice, <StorePlatformDialog full={false} busy={false} error="" showShopifyForm={false} onChoose={onChoose} onBack={() => {}} onClose={() => {}}>{null}</StorePlatformDialog>));
     const chariow = container.querySelector<HTMLButtonElement>('[aria-label="Chariow"]')!;
-    expect(chariow.disabled).toBe(true);
+    expect(chariow.disabled).toBe(false);
     expect(chariow.textContent).toContain(activeNotice.message_fr);
     expect(container.querySelector<HTMLButtonElement>('[aria-label="Shopify"]')?.disabled).toBe(true);
-    expect(onChoose).not.toHaveBeenCalled();
+    await act(async () => chariow.click());
+    expect(onChoose).toHaveBeenCalledWith("chariow");
   });
 });

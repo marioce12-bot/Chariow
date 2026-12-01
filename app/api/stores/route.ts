@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { getChariowSnapshot } from "@/lib/chariow/analytics";
-import { resolveUserMaxStores } from "@/lib/plans";
 import { getCachedActiveStores } from "@/lib/shop/store-list";
-import { invalidateUserStoreList } from "@/lib/shop/cache";
 
-const platforms = ["chariow", "selar", "gumroad"] as const;
+const CHARIOW_CUTOFF = Date.parse("2026-11-29T00:00:00.000Z");
 
 export async function GET() {
   const { user, response } = await requireUser({ allowUnsubscribed: true });
   if (!user) return response;
   try {
-    const result = NextResponse.json({ stores: await getCachedActiveStores(user.id) });
+    const stores = await getCachedActiveStores(user.id);
+    const hasFunctionalStore = stores.some((store: any) =>
+      store.is_active && ((store.platform === "chariow" && store.has_api_key && store.connection_status === "connected")
+        || (store.platform === "shopify" && store.connection_status === "connected")));
+    const createdAt = typeof user.created_at === "string" ? Date.parse(user.created_at) : NaN;
+    const showChariowConnectionGate = Number.isFinite(createdAt) && createdAt >= CHARIOW_CUTOFF && !hasFunctionalStore;
+    const result = NextResponse.json({ stores, show_chariow_connection_gate: showChariowConnectionGate });
     result.headers.set("Cache-Control", "private, no-store, max-age=0");
     return result;
   } catch {
@@ -21,70 +24,11 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
-  const { supabase, user, response } = await requireUser();
+export async function POST() {
+  const { user, response } = await requireUser({ allowUnsubscribed: true });
   if (!user) return response;
-  const body = await request.json().catch(() => null);
-  const { platform, store_name, mcp_url } = body ?? {};
-  // MVP Chariow: pas de token séparé à copier; l'URL MCP complète doit suffire.
-  if (!platforms.includes(platform) || !store_name?.trim() || !mcp_url) {
-    return NextResponse.json({ error: "platform, store_name et une URL MCP sont requis" }, { status: 400 });
-  }
-  if (mcp_url && !String(mcp_url).startsWith("https://")) return NextResponse.json({ error: "L'URL MCP doit utiliser HTTPS" }, { status: 400 });
-  const { count } = await supabase.from("stores").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("is_active", true);
-  const maxStores = await resolveUserMaxStores(supabase, user.id);
-  if ((count ?? 0) >= maxStores) return NextResponse.json({ error: `Ton abonnement autorise ${maxStores} boutiques maximum.`, code: "STORE_LIMIT", maxStores }, { status: 403 });
-  const { data, error } = await supabase
-    .from("stores")
-    .insert({
-      user_id: user.id,
-      platform,
-      store_name: store_name.trim(),
-      mcp_url: mcp_url || null,
-      // Ne stocke rien côté token pour le MVP Chariow.
-      access_token_encrypted: null,
-      connection_status: "pending",
-    })
-    .select("id, platform, store_name, logo_url, image, mcp_url, connection_status, is_active, connected_at")
-    .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  invalidateUserStoreList(user.id);
-
-  // Vérification MCP réelle avant de marquer comme connecté.
-  try {
-    const snapshot = await getChariowSnapshot({
-      mcp_url: data.mcp_url,
-      access_token_encrypted: null,
-    });
-    void snapshot; // snapshot sert uniquement à valider l'accès.
-
-    const { error: upError } = await supabase
-      .from("stores")
-      .update({ connection_status: "connected", connection_error: null, connected_at: new Date().toISOString() })
-      .eq("id", data.id);
-    if (upError) return NextResponse.json({ error: upError.message }, { status: 500 });
-    invalidateUserStoreList(user.id);
-
-    const { data: updated } = await supabase
-      .from("stores")
-        .select("id, platform, store_name, logo_url, image, mcp_url, connection_status, connection_error, is_active, connected_at")
-      .eq("id", data.id)
-      .single();
-    return NextResponse.json({ store: updated }, { status: 201 });
-  } catch (testError) {
-    const message = testError instanceof Error ? testError.message : "Echec de connexion MCP";
-    const { error: upError } = await supabase
-      .from("stores")
-      .update({ connection_status: "failed", connection_error: message })
-      .eq("id", data.id);
-    if (upError) return NextResponse.json({ error: upError.message }, { status: 500 });
-    invalidateUserStoreList(user.id);
-
-    const { data: updated } = await supabase
-      .from("stores")
-      .select("id, platform, store_name, mcp_url, connection_status, connection_error, is_active, connected_at")
-      .eq("id", data.id)
-      .single();
-    return NextResponse.json({ store: updated }, { status: 201 });
-  }
+  return NextResponse.json({
+    code: "CHARIOW_API_KEY_REQUIRED",
+    error: "L’ajout manuel par URL MCP est désactivé. Connecte ta boutique avec une clé API Chariow.",
+  }, { status: 410, headers: { "Cache-Control": "private, no-store, max-age=0" } });
 }

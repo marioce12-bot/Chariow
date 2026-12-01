@@ -36,14 +36,21 @@ describe("StoresView — ajout et reprise des connexions", () => {
     await click(addButton()); expect(dialog()).toBeTruthy(); expect(choice("Chariow")).toBeTruthy(); expect(choice("Shopify")).toBeTruthy();
     expect(dialog()!.querySelector('img[alt="Logo Chariow"]')).toBeTruthy(); expect(dialog()!.querySelector('[aria-label="Logo Shopify"]')).toBeTruthy(); expect(fetchMock).not.toHaveBeenCalled();
   });
-  it("vérifie Chariow après sélection et affiche l'erreur de quota", async () => {
+  it("ouvre le parcours API-key Chariow puis affiche une erreur de quota claire", async () => {
     fetchMock.mockResolvedValueOnce(response(false, { code: "STORE_LIMIT", error: "Quota Chariow atteint" }));
     await render(); await click(addButton()); await click(choice("Chariow"));
-    expect(fetchMock).toHaveBeenCalledWith("/api/integrations/chariow/connect/check"); expect(dialog()?.textContent).toContain("Quota Chariow atteint");
+    await click(Array.from(container.querySelectorAll("button")).find(button => button.textContent?.includes("I already have my key")) ?? null);
+    const input = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+    await typeIn(input, "sk_test_validformat");
+    await click(Array.from(container.querySelectorAll("form button[type=submit]"))[0] ?? null);
+    expect(fetchMock).toHaveBeenCalledWith("/api/integrations/chariow/api-key", expect.objectContaining({ method: "POST" }));
+    expect(dialog()?.textContent).toContain("Your plan's store limit has been reached.");
   });
-  it("affiche l'erreur réseau Chariow dans la modale", async () => {
-    fetchMock.mockRejectedValueOnce(new Error("offline")); await render(); await click(addButton()); await click(choice("Chariow"));
-    expect(dialog()?.textContent).toContain("Unable to start the Chariow connection");
+  it("affiche les instructions Chariow sans démarrer l'ancien parcours OAuth", async () => {
+    await render(); await click(addButton()); await click(choice("Chariow"));
+    expect(dialog()?.textContent).toContain("Connect your Chariow store");
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/integrations/chariow/connect/check");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
   it("annonce l'indisponibilité Shopify et ignore toute tentative de clic sans fetch", async () => {
     await render(); await click(addButton()); const modal = dialog()!;

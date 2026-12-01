@@ -2,7 +2,7 @@ import type { Locale } from "./locales";
 
 export const maintenanceTranslations: Record<Locale, Record<string, string>> = {
   fr: {
-    "maintenanceNotice.message": "Mise à jour en cours : la connexion des boutiques Chariow est momentanément indisponible. Tes données sont en sécurité et le reste de Vendeo fonctionne normalement. Nous te prévenons dès que c'est rétabli.",
+    "maintenanceNotice.message": "Nouvelle méthode de connexion Chariow : connecte ta boutique avec ta clé API en 1 minute.",
     "maintenanceNotice.close": "Fermer le bandeau d'information",
     "adminMaintenance.title": "Bandeau de maintenance",
     "adminMaintenance.description": "Préviens les utilisateurs sans interrompre Vendeo. Le changement est visible sans redéploiement.",
@@ -18,7 +18,7 @@ export const maintenanceTranslations: Record<Locale, Record<string, string>> = {
     "adminMaintenance.maxLength": "Maximum 500 caractères.",
   },
   en: {
-    "maintenanceNotice.message": "Update in progress: connecting Chariow stores is temporarily unavailable. Your data is safe and the rest of Vendeo works normally. We'll let you know as soon as it's back.",
+    "maintenanceNotice.message": "New Chariow connection method: connect your store with your API key in 1 minute.",
     "maintenanceNotice.close": "Close information banner",
     "adminMaintenance.title": "Maintenance notice",
     "adminMaintenance.description": "Inform users without interrupting Vendeo. Changes take effect without a redeployment.",

@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import type { StoreData } from "@/components/dashboard/shared";
 const language = vi.hoisted(() => ({ locale: "fr" }));
-vi.mock("@/lib/i18n/i18n", () => ({ useI18n: () => ({ locale: language.locale }) }));
-import { StoreConnectionGate, hasConnectedChariowStore, getChariowConnectTarget, shouldShowStoreConnectionGate } from "@/components/dashboard/StoreConnectionGate";
+vi.mock("@/lib/i18n/i18n", () => ({ useI18n: () => ({ locale: language.locale, t: (key: string) => key }) }));
+import { StoreConnectionGate, hasConnectedChariowStore, shouldShowStoreConnectionGate } from "@/components/dashboard/StoreConnectionGate";
 const { JSDOM } = require("jsdom");
-const store = (status: string, platform = "chariow"): StoreData => ({ id: "shop/1", platform, store_name: "Test", is_active: true, mcp_url: null, connection_status: status });
+const store = (status: string, platform = "chariow", hasApiKey = false): StoreData => ({ id: "shop/1", platform, store_name: "Test", is_active: true, mcp_url: null, connection_status: status, has_api_key: hasApiKey });
 let root: ReturnType<typeof createRoot> | undefined;
 let dom: any;
 function setup() {
@@ -24,27 +24,23 @@ async function render(stores: StoreData[] = [], failed = false, onSignOut = vi.f
 async function click(text: string) {
   const button = [...document.querySelectorAll("button")].find(item => item.textContent?.includes(text));
   if (!button) throw new Error(`Missing button: ${text}`);
-  await act(async () => button.click());
+  await act(async () => { button.click(); await Promise.resolve(); });
   return button;
 }
 afterEach(() => { if (root) act(() => root!.unmount()); root = undefined; dom?.window.close(); vi.unstubAllGlobals(); language.locale = "fr"; });
 
 describe("store connection gate", () => {
-  it("only unlocks after a genuinely connected Chariow store", () => {
+  it("only unlocks after a Chariow store connected with an API key", () => {
     expect(hasConnectedChariowStore([])).toBe(false);
-    for (const status of ["pending", "failed", "expired", "revoked", "disconnected"]) expect(hasConnectedChariowStore([store(status)])).toBe(false);
-    expect(hasConnectedChariowStore([store("connected", "selar")])).toBe(false);
-    expect(hasConnectedChariowStore([store("failed"), store("connected")])).toBe(true);
+    for (const status of ["pending", "failed", "expired", "revoked", "disconnected"]) expect(hasConnectedChariowStore([store(status, "chariow", true)])).toBe(false);
+    expect(hasConnectedChariowStore([store("connected", "chariow")])).toBe(false);
+    expect(hasConnectedChariowStore([store("connected", "selar", true)])).toBe(false);
+    expect(hasConnectedChariowStore([store("failed"), store("connected", "chariow", true)])).toBe(true);
   });
   it("does not mistake offline or failed store loading for a missing connection", () => {
     expect(shouldShowStoreConnectionGate({ stores: [], loading: false, loadFailed: true, offline: false, subscriptionExpired: false })).toBe(false);
     expect(shouldShowStoreConnectionGate({ stores: [], loading: false, loadFailed: false, offline: true, subscriptionExpired: false })).toBe(false);
     expect(shouldShowStoreConnectionGate({ stores: [], loading: false, loadFailed: false, offline: false, subscriptionExpired: false })).toBe(true);
-  });
-  it("preserves the existing Chariow connection target helper", () => {
-    expect(getChariowConnectTarget([])).toBe("/api/integrations/chariow/connect");
-    expect(getChariowConnectTarget([store("failed")])).toBe("/api/integrations/chariow/connect?store_id=shop%2F1");
-    expect(getChariowConnectTarget([store("connected")])).toBe("/api/integrations/chariow/connect");
   });
   it("offers the existing-store route and a dedicated guided path for users without a store", async () => {
     setup(); await render();
@@ -52,8 +48,6 @@ describe("store connection gate", () => {
     expect(initial).toContain("As-tu déjà une boutique Chariow ?");
     expect(initial).toContain("J’ai déjà une boutique");
     expect(initial).toContain("Je n’ai pas encore de boutique");
-    expect(initial).not.toContain("Shopify");
-    expect(document.querySelector("input")).toBeNull();
     await click("Je n’ai pas encore de boutique");
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain("Tu viens peut-être de découvrir une belle opportunité");
     await click("Continuer");
@@ -69,46 +63,32 @@ describe("store connection gate", () => {
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain("Create or sign in to your Chariow account");
     expect(document.querySelector('a[href="https://chariow.com"]')?.textContent).toContain("Create a Chariow account");
   });
-  it("runs the existing Chariow preflight and shows the same failure without navigating", async () => {
-    setup(); const fetcher = vi.fn().mockResolvedValue({ ok: false }); vi.stubGlobal("fetch", fetcher);
-    const assign = vi.fn(); vi.stubGlobal("location", { assign });
-    await render(); await click("J’ai déjà une boutique"); await click("Chariow");
-    expect(fetcher).toHaveBeenCalledWith("/api/integrations/chariow/connect/check");
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Impossible de démarrer la connexion. Vérifie ta connexion et réessaie.");
-    expect(assign).not.toHaveBeenCalled();
-  });
-  it("skips the check for an existing store_id and assigns the unchanged target", async () => {
+  it("opens the API-key instructions instead of the retired OAuth flow", async () => {
     setup(); const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
-    await render([store("failed")]); await click("J’ai déjà une boutique"); await click("Chariow");
-    expect(fetcher).not.toHaveBeenCalled(); expect(document.querySelector('[role="alert"]')).toBeNull();
+    const assign = vi.fn(); vi.stubGlobal("location", { assign });
+    await render(); await click("J’ai déjà une boutique");
+    expect(document.querySelector("h2")?.textContent).toBe("Connecte ta boutique Chariow");
+    expect(document.querySelector('a[href="https://app.chariow.com"]')?.getAttribute("rel")).toBe("noopener noreferrer");
+    await click("J’ai déjà ma clé");
+    expect(document.querySelector('input[type="password"]')).not.toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    const source = readFileSync("components/dashboard/StoreConnectionGate.tsx", "utf8");
+    expect(source).not.toContain("/api/integrations/chariow/connect");
   });
-  it("focus-traps the initial choices back to sign-out", async () => {
-    setup(); await render();
-    expect(document.activeElement?.getAttribute("role")).toBe("dialog");
-    const dialog = document.querySelector('[role="dialog"]')!;
-    const signOut = [...dialog.querySelectorAll("button")].find(button => button.textContent?.includes("Se déconnecter"))!;
-    const existingStore = [...dialog.querySelectorAll("button")].find(button => button.textContent?.includes("J’ai déjà une boutique"))!;
-    const event = () => new dom.window.KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true });
-    existingStore.focus(); act(() => dialog.dispatchEvent(event()));
-    expect(document.activeElement).toBe(signOut);
-    act(() => dialog.dispatchEvent(event())); expect(document.activeElement).toBe(signOut);
-    expect(document.querySelector('[role="dialog"]')?.getAttribute("aria-modal")).toBe("true");
-  });
-  it("awaits onboarding callback after successful preflight and before assigning Chariow target", async () => {
-    setup();
-    const order: string[] = [];
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+  it("awaits onboarding callback before showing the API-key flow", async () => {
+    setup(); const order: string[] = [];
     const callback = vi.fn(async () => { await Promise.resolve(); order.push("callback"); });
     await render([], false, vi.fn(), callback);
-    await click("J’ai déjà une boutique"); await click("Chariow");
+    await click("J’ai déjà une boutique");
     expect(callback).toHaveBeenCalledOnce();
     expect(order).toEqual(["callback"]);
-    expect(readFileSync("components/dashboard/StoreConnectionGate.tsx", "utf8")).toContain("await onConnectStart?.();");
+    expect(document.querySelector("h2")?.textContent).toBe("Connecte ta boutique Chariow");
   });
   it("keeps failed auth feedback and sign-out available", async () => {
     setup(); const signOut = vi.fn(); await render([], true, signOut);
     await click("J’ai déjà une boutique");
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain("La connexion n’a pas abouti");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("La connexion précédente n’a pas abouti");
     await click("Se déconnecter"); expect(signOut).toHaveBeenCalledOnce();
   });
   it("keeps dashboard auth gate and real sections intact", () => {

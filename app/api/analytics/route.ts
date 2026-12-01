@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { getChariowSnapshot, normalizeChariowSnapshot } from "@/lib/chariow/analytics";
+import { getChariowApiErrorDetails, retryAfterHeader } from "@/lib/chariow/api-errors";
 import { isConfirmedChariowSaleStatus } from "@/lib/chariow/sales";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chariowSaleRows } from "@/lib/chariow/sales-rows";
@@ -39,7 +40,7 @@ async function analyticsResponse(request: Request, shared?: ChariowRequestShared
   const to = params.get("to") ?? undefined;
   const query = supabase
     .from("stores")
-    .select("id, platform, store_name, mcp_url, access_token_encrypted, connection_status, connected_at")
+    .select("id, platform, store_name, chariow_api_key_encrypted, connection_status, connected_at")
     .eq("user_id", user.id)
     .eq("is_active", true);
   const { data: store, error } = await (storeId ? query.eq("id", storeId).maybeSingle() : query.limit(1).maybeSingle());
@@ -168,10 +169,18 @@ async function analyticsResponse(request: Request, shared?: ChariowRequestShared
   } catch (analyticsError) {
     const message = analyticsError instanceof Error ? analyticsError.message : String(analyticsError);
     console.error("Chariow analytics error", message);
-    if (/returned 401\b/.test(message)) {
-      await supabase.from("stores").update({ connection_status: "expired", connection_error: null, last_verified_at: new Date().toISOString() }).eq("id", store.id).eq("user_id", user.id);
+    const apiError = getChariowApiErrorDetails(analyticsError);
+    if (apiError?.status === 401 || message === "Reconnecte ta boutique avec une nouvelle clé API Chariow") {
+      await supabase.from("stores").update({ connection_status: "expired", connection_error: "Reconnecte ta boutique avec une nouvelle clé", last_verified_at: new Date().toISOString() }).eq("id", store.id).eq("user_id", user.id);
       invalidateUserStoreList(user.id);
-      return withStatus(NextResponse.json({ error: "La connexion Chariow a expiré", code: "CHARIOW_EXPIRED" }, { status: 401 }), "expired");
+      return withStatus(NextResponse.json({ error: "Reconnecte ta boutique avec une nouvelle clé", code: "CHARIOW_EXPIRED" }, { status: 401 }), "expired");
+    }
+    if (apiError?.status === 403) {
+      return withStatus(NextResponse.json({ error: apiError.message, code: "CHARIOW_SCOPES_MISSING", missingScopes: apiError.missingScopes }, { status: 403 }), "unavailable");
+    }
+    if (apiError?.status === 429) {
+      const retryAfter = retryAfterHeader(analyticsError);
+      return withStatus(NextResponse.json({ error: apiError.message, code: "CHARIOW_RATE_LIMITED", retryAfterSeconds: apiError.retryAfterSeconds }, { status: 429, headers: retryAfter ? { "Retry-After": retryAfter } : undefined }), "unavailable");
     }
     if (isChariowDown(message)) {
       return withStatus(NextResponse.json({ error: "Chariow ne répond pas pour le moment", code: "CHARIOW_UNAVAILABLE" }, { status: 503 }), "unavailable");

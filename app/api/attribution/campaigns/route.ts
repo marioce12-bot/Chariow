@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { getChariowSnapshot, normalizeChariowSnapshot } from "@/lib/chariow/analytics";
+import { normalizeChariowSnapshot } from "@/lib/chariow/analytics";
+import { decryptSecret } from "@/lib/crypto";
+import { requestChariowApi, listChariowPages } from "@/lib/chariow/api-client";
 
 export async function GET() {
   const { supabase, user, response } = await requireUser({ allowUnsubscribed: true });
@@ -40,7 +42,7 @@ export async function GET() {
   }));
 
   let products: Array<{ id: string; name: string; url: string | null }> = [];
-  const { data: store } = await supabase.from("stores").select("id,platform,mcp_url,access_token_encrypted,connection_status").eq("user_id", user.id).eq("is_active", true).in("platform", ["chariow", "shopify"]).limit(1).maybeSingle();
+  const { data: store } = await supabase.from("stores").select("id,platform,connection_status,chariow_api_key_encrypted").eq("user_id", user.id).eq("is_active", true).in("platform", ["chariow", "shopify"]).limit(1).maybeSingle();
   if (store) {
     try {
       if (store.platform === "shopify") {
@@ -49,8 +51,11 @@ export async function GET() {
         const normalized = shopifyAnalytics.normalizeShopifySnapshot(snapshot, { from: "", to: "" });
         products = (normalized.products ?? []).map((product: any) => ({ id: String(product.id), name: String(product.name ?? "Produit"), url: product.url ?? null }));
       } else {
-        const snapshot = await getChariowSnapshot(store as any);
-        const normalized = normalizeChariowSnapshot(snapshot, { from: "", to: "" });
+        if (!store.chariow_api_key_encrypted) throw new Error("Reconnecte ta boutique avec une nouvelle clé");
+        const apiKey = decryptSecret(store.chariow_api_key_encrypted);
+        const [storeInfo, catalogue] = await Promise.all([requestChariowApi(apiKey, "/store"), listChariowPages(apiKey, "products")]);
+        if (!catalogue.coverage.complete) throw new Error(catalogue.coverage.reason ?? "Catalogue Chariow incomplet");
+        const normalized = normalizeChariowSnapshot({ store: storeInfo, products: { data: catalogue.data }, sales: { data: [] } }, { from: "", to: "" });
         products = (normalized.products ?? []).map((product: any) => ({ id: String(product.id), name: String(product.name ?? "Produit"), url: product.url ?? null }));
       }
     } catch {

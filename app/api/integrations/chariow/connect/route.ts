@@ -63,6 +63,12 @@ function getRegistrationClientId(body: unknown): string | null {
 }
 
 export async function GET(request: Request) {
+  if (process.env.CHARIOW_OAUTH_ENABLED !== "true") {
+    return NextResponse.json({
+      code: "CHARIOW_API_KEY_REQUIRED",
+      error: "La connexion OAuth Chariow est désactivée. Utilise le parcours par clé API.",
+    }, { status: 410, headers: { "Cache-Control": "no-store, max-age=0" } });
+  }
   const redirectValidation = validateChariowRedirectUri(process.env.CHARIOW_OAUTH_REDIRECT_URI);
   if ("error" in redirectValidation) {
     console.error("Invalid CHARIOW_OAUTH_REDIRECT_URI", { reason: redirectValidation.error });

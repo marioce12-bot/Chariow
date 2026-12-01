@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Budget ou durée invalide" }, { status: 400 });
   }
 
-  let storeQuery = supabase.from("stores").select("id,mcp_url,access_token_encrypted").eq("user_id", user.id).eq("is_active", true).eq("connection_status", "connected");
+  let storeQuery = supabase.from("stores").select("id").eq("user_id", user.id).eq("is_active", true).eq("connection_status", "connected");
   const requestedStoreId = body.store_id ?? body.storeId;
   if (typeof requestedStoreId === "string") storeQuery = storeQuery.eq("id", requestedStoreId);
   const { data: store } = await storeQuery.limit(1).maybeSingle();

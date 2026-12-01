@@ -1,38 +1,130 @@
 import { resolveChariowProductUrl } from "./product-urls";
 import { decryptSecret } from "@/lib/crypto";
-import { ChariowMcpClient } from "./mcp-client";
-import { collectChariowPages } from "./pagination";
+import { listChariowPages, requestChariowApi, type ChariowCoverage } from "./api-client";
 import { isConfirmedChariowSaleStatus } from "./sales";
 import type { ChariowNormalizedSnapshot, ChariowProduct, ChariowStoreSnapshot } from "./types";
+import type { CollectionCoverage } from "./pagination";
 
-export type ChariowRequestShared = { client?: ChariowMcpClient; initialized?: Promise<unknown>; catalogue?: Promise<{ storeInfo: unknown; products: Awaited<ReturnType<typeof collectChariowPages>> }> };
+export type ChariowRequestShared = { catalogue?: Promise<{ storeInfo: unknown; products: { data: unknown[]; coverage: ChariowCoverage } }> };
+
+function collectionCoverage(coverage: ChariowCoverage, fetched: number): CollectionCoverage {
+  return { complete: coverage.complete, fetched, pages: coverage.pages, reason: coverage.reason ?? null };
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function safeAmount(value: unknown): unknown {
+  const amount = record(value);
+  if (!Object.keys(amount).length) return typeof value === "number" || typeof value === "string" ? value : undefined;
+  return Object.fromEntries(["value", "formatted", "short", "currency"].filter((key) => amount[key] != null).map((key) => [key, amount[key]]));
+}
+
+/** Drop customer, buyer, address, payment and signed-invoice fields immediately at the REST boundary. */
+function safeChariowSale(value: unknown): Record<string, unknown> {
+  const sale = record(value);
+  const product = record(sale.product);
+  const productPricing = record(product.pricing);
+  const pictures = record(product.pictures);
+  const store = record(sale.store);
+  const settlement = record(sale.settlement);
+  const category = record(product.category);
+  const tracking = record(sale.tracking);
+  const safeProduct = {
+    id: product.id,
+    name: product.name,
+    title: product.title,
+    slug: product.slug,
+    type: product.type,
+    status: product.status,
+    description: product.description,
+    category: Object.keys(category).length ? { value: category.value, label: category.label } : undefined,
+    pictures: { thumbnail: pictures.thumbnail, cover: pictures.cover },
+    pricing: {
+      current_price: safeAmount(productPricing.current_price),
+      effective: safeAmount(productPricing.effective),
+      price: safeAmount(productPricing.price),
+    },
+  };
+  return {
+    id: sale.id,
+    status: sale.status,
+    created_at: sale.created_at,
+    completed_at: sale.completed_at,
+    amount: safeAmount(sale.amount),
+    original_amount: safeAmount(sale.original_amount),
+    net_amount: safeAmount(sale.net_amount),
+    settlement: {
+      amount: safeAmount(settlement.amount),
+      done_at: typeof settlement.done_at === "string" ? settlement.done_at : undefined,
+    },
+    currency: sale.currency,
+    tracking: { event_id: tracking.event_id, currency: tracking.currency, value: tracking.value },
+    product: safeProduct,
+    store: { id: store.id, name: store.name, logo_url: store.logo_url, url: store.url },
+    campaign_id: sale.campaign_id,
+    campaign_name: sale.campaign_name,
+  };
+}
+
+function unwrapResponse(value: unknown): unknown {
+  const wrapped = record(value);
+  return wrapped.data !== undefined ? wrapped.data : value;
+}
 
 export async function getChariowSnapshot(
-  store: { mcp_url: string | null; access_token_encrypted: string | null },
-  opts?: { from?: string; to?: string },
+  store: { id?: string; mcp_url?: string | null; access_token_encrypted?: string | null; chariow_api_key_encrypted?: string | null },
+  opts?: { from?: string; to?: string; fullHistory?: boolean },
   shared?: ChariowRequestShared
 ) {
-  if (!store.mcp_url) throw new Error("Cette boutique n'a pas encore de connexion MCP active (mcp_url manquante)");
-  const accessToken = store.access_token_encrypted ? decryptSecret(store.access_token_encrypted) : undefined;
-  const client = shared?.client ?? new ChariowMcpClient({ endpoint: store.mcp_url || undefined, accessToken });
-  if (shared) shared.client = client;
-  if (shared) shared.initialized ??= client.initialize();
-  await (shared?.initialized ?? client.initialize());
+  if (!store.chariow_api_key_encrypted) throw new Error("Reconnecte ta boutique avec une nouvelle clé API Chariow");
+  const apiKey = decryptSecret(store.chariow_api_key_encrypted);
   const now = new Date();
   const from = opts?.from ?? new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
   const to = opts?.to ?? now.toISOString().slice(0, 10);
-  const catalogue = shared ? (shared.catalogue ??= Promise.all([
-    client.callTool("get_store"),
-    collectChariowPages((args) => client.callTool("list_products", args)),
-  ]).then(([storeInfo, products]) => ({ storeInfo, products }))) : null;
-  const [catalogueData, sales, salesAnalytics, storeAnalytics] = await Promise.all([
-    catalogue ?? Promise.all([client.callTool("get_store"), collectChariowPages((args) => client.callTool("list_products", args))]).then(([storeInfo, products]) => ({ storeInfo, products })),
-    collectChariowPages((args) => client.callTool("list_sales", args), { ...(opts?.from ? { start_date: from } : {}), ...(opts?.to ? { end_date: to } : {}) }),
-    client.callTool("get_sales_analytics", { from, to }),
-    client.callTool("get_store_analytics", { from, to }),
+  const cataloguePromise = shared?.catalogue ?? Promise.all([
+    requestChariowApi(apiKey, "/store"),
+    listChariowPages(apiKey, "products"),
+  ]).then(([storeInfo, products]) => ({ storeInfo, products }));
+  if (shared) shared.catalogue = cataloguePromise;
+  const salesParams = opts?.fullHistory ? {} : { from, to };
+  const [catalogueData, salesPage] = await Promise.all([
+    cataloguePromise,
+    listChariowPages(apiKey, "sales", salesParams),
   ]);
-  const { storeInfo, products } = catalogueData;
-  return { store: storeInfo, products: { data: products.data }, sales: { data: sales.data }, salesAnalytics, storeAnalytics, coverage: { products: products.coverage, sales: sales.coverage } } satisfies ChariowStoreSnapshot;
+  const storeInfo = catalogueData.storeInfo;
+  const storeData = record(unwrapResponse(storeInfo));
+  const sales = salesPage.data.map(safeChariowSale);
+  const confirmed = sales.filter((sale) => isConfirmedChariowSaleStatus(sale.status));
+  const byCurrency = new Map<string, number>();
+  for (const sale of confirmed) {
+    const amount = record(sale.amount);
+    const value = typeof amount.value === "number" ? amount.value : Number(amount.value);
+    const currency = typeof amount.currency === "string" ? amount.currency.toUpperCase() : typeof sale.currency === "string" ? sale.currency.toUpperCase() : "INCONNUE";
+    if (Number.isFinite(value)) byCurrency.set(currency, (byCurrency.get(currency) ?? 0) + value);
+  }
+  const revenueByCurrency = [...byCurrency.entries()].map(([currency, value]) => ({ currency, value: Math.round(value * 100) / 100 }));
+  const totalRevenue = revenueByCurrency.length === 1 ? revenueByCurrency[0].value : null;
+  const currency = revenueByCurrency.length === 1 ? revenueByCurrency[0].currency : undefined;
+  const products = catalogueData.products;
+  const salesAnalytics = {
+    sales: { count: confirmed.length, value: totalRevenue == null ? null : { value: totalRevenue, currency }, currency, revenueByCurrency },
+    products: { sold: confirmed.length },
+    customers: { total: record(storeData.stats).total_customers ?? 0 },
+    visits: { total: 0, conversion_rate: { formatted: "—" } },
+  };
+  return {
+    store: storeInfo,
+    products: { data: products.data },
+    sales: { data: sales },
+    salesAnalytics,
+    storeAnalytics: {},
+    coverage: {
+      products: collectionCoverage(products.coverage, products.data.length),
+      sales: collectionCoverage(salesPage.coverage, salesPage.data.length),
+    },
+  } satisfies ChariowStoreSnapshot;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -291,6 +383,11 @@ export function normalizeChariowSnapshot(snapshot: ChariowStoreSnapshot, period:
   const revenue = asRecord(sales.value);
   const currency = revenue.currency ?? sales.currency ?? store.currency;
   const revenueValue = numberValue(revenue.value ?? sales.value);
+  const revenueByCurrency = firstArray(sales.revenueByCurrency).flatMap((entry) => {
+    const row = asRecord(entry);
+    const value = numericValue(row.value);
+    return typeof row.currency === "string" && value !== null ? [{ currency: row.currency, value }] : [];
+  });
   const conversion = asRecord(visits.conversion_rate ?? visits.conversionRate);
   return {
     storeName: text(store.nom ?? store.name ?? store.store_name) ?? "Boutique Chariow",
@@ -302,10 +399,10 @@ export function normalizeChariowSnapshot(snapshot: ChariowStoreSnapshot, period:
     kpis: {
       period,
       revenue: { value: revenueValue, formatted: text(revenue.formatted) ?? (numericValue(revenueValue) === 0 ? formattedZero(currency) : (revenueValue?.toString() ?? formattedZero(currency))) },
-      revenueByCurrency: [],
+      revenueByCurrency,
       sales: numericValue(sales.count) ?? 0,
       visits: numericValue(visits.total) ?? 0,
-      conversionRate: text(conversion.formatted) ?? "0 %",
+      conversionRate: text(conversion.formatted) ?? "—",
       customers: numericValue(customers.total) ?? 0,
       productsSold: numericValue(analyticsProducts.sold) ?? 0,
     },

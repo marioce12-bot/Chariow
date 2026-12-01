@@ -51,9 +51,9 @@ export function StorePlatformDialog({ full, busy, error, showShopifyForm, childr
         <button type="button" className="store-platform-back" onClick={onBack} disabled={busy}><ArrowLeft size={16} aria-hidden="true" />{en ? "Back to platforms" : "Retour aux plateformes"}</button>
         {children}
       </> : <div className="store-platform-options">
-        <button type="button" className={`store-platform-option${maintenance.enabled ? " store-platform-option-maintenance" : ""}`} aria-label="Chariow" disabled={busy || full || maintenance.enabled} onClick={() => { if (!maintenance.enabled) onChoose("chariow"); }}>
+        <button type="button" className={`store-platform-option${maintenance.enabled ? " store-platform-option-maintenance" : ""}`} aria-label="Chariow" disabled={busy || full} onClick={() => onChoose("chariow")}>
           <span className="store-platform-logo"><img src="/logos/chariow-mark.svg" alt="Logo Chariow" width={36} height={36} /></span>
-          <span><strong>Chariow</strong><small>{maintenance.enabled ? maintenanceMessage : (en ? "Connect your Chariow store" : "Connecte ta boutique Chariow")}</small></span>{!maintenance.enabled && <ArrowRight size={18} aria-hidden="true" />}
+          <span><strong>Chariow</strong><small>{maintenance.enabled ? maintenanceMessage : (en ? "Connect your Chariow store" : "Connecte ta boutique Chariow")}</small></span><ArrowRight size={18} aria-hidden="true" />
         </button>
         <button type="button" className="store-platform-option store-platform-option-shopify" aria-label="Shopify" aria-describedby="shopify-unavailable" disabled>
           <span className="store-platform-logo store-platform-logo-shopify"><FaShopify size={36} role="img" aria-label="Logo Shopify" /></span>

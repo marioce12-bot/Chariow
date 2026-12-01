@@ -41,6 +41,6 @@ describe("POST /api/sales/celebration", () => {
     setup([{ id: "s1" }], () => ({ data: 0, error: null }), { baseline_at: "2026-10-17T23:59:00-02:00" });
     fetchCelebrationSales.mockResolvedValue([]);
     await POST();
-    expect(fetchCelebrationSales).toHaveBeenCalledWith({ id: "s1" }, { from: "2026-10-18" });
+    expect(fetchCelebrationSales).toHaveBeenCalledWith({ id: "s1" }, { from: "2026-10-18", to: expect.any(String) });
   });
 });

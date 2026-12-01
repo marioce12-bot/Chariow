@@ -1,45 +1,60 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ calls: [] as string[], client: null as any }));
-vi.mock("./mcp-client", () => ({
-  ChariowMcpClient: class {
-    constructor() { mocks.client = this; }
-    async initialize() { mocks.calls.push("initialize"); }
-    async callTool(name: string) {
-      mocks.calls.push(name);
-      if (name === "get_store") return { data: { name: "Shop" } };
-      if (name === "list_products") return { data: [{ id: "p1", name: "Product" }] };
-      if (name === "list_sales") return { data: [] };
-      return {};
-    }
-  },
-}));
-vi.mock("./pagination", () => ({
-  collectChariowPages: async (call: (args: Record<string, unknown>) => Promise<unknown>) => {
-    const result = await call({});
-    const row = result as { data?: unknown[] };
-    return { data: row.data ?? [], coverage: { complete: true, fetched: row.data?.length ?? 0, pages: 1, reason: null } };
-  },
-}));
+const mocks = vi.hoisted(() => ({ request: vi.fn(), pages: vi.fn(), decrypt: vi.fn() }));
+vi.mock("@/lib/crypto", () => ({ decryptSecret: mocks.decrypt }));
+vi.mock("./api-client", () => ({ requestChariowApi: mocks.request, listChariowPages: mocks.pages }));
 import { getChariowSnapshot, type ChariowRequestShared } from "./analytics";
+import { chariowSaleRows } from "./sales-rows";
 
-beforeEach(() => { mocks.calls.length = 0; mocks.client = null; });
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.decrypt.mockReturnValue("sk_rest_test_key");
+  mocks.request.mockResolvedValue({ data: { id: "store_demo", name: "Shop", stats: { total_customers: 4 } } });
+  mocks.pages.mockImplementation(async (_key: string, resource: string, params?: Record<string, unknown>) => {
+    if (resource === "products") return { data: [{ id: "p1", name: "Product" }], coverage: { complete: true, pages: 1 } };
+    return { data: [{ id: String(params?.from ?? "period"), status: "completed", amount: { value: 10, currency: "XOF" }, customer: { email: "private@example.com" } }], coverage: { complete: true, pages: 1 } };
+  });
+});
 
-describe("Chariow bundled snapshots", () => {
-  it("shares initialization and catalogue requests without sharing period analytics or sales", async () => {
+describe("Chariow REST bundled snapshots", () => {
+  it("shares store and catalogue requests without sharing period sales", async () => {
     const shared: ChariowRequestShared = {};
-    const store = { mcp_url: "mock://shop", access_token_encrypted: null };
+    const store = { chariow_api_key_encrypted: "encrypted-api-key" };
     const [month, rolling] = await Promise.all([
       getChariowSnapshot(store, { from: "2026-10-01", to: "2026-10-31" }, shared),
       getChariowSnapshot(store, { from: "2026-10-02", to: "2026-10-31" }, shared),
     ]);
-    expect(mocks.calls.filter((name) => name === "initialize")).toHaveLength(1);
-    expect(mocks.calls.filter((name) => name === "get_store")).toHaveLength(1);
-    expect(mocks.calls.filter((name) => name === "list_products")).toHaveLength(1);
-    expect(mocks.calls.filter((name) => name === "list_sales")).toHaveLength(2);
-    expect(mocks.calls.filter((name) => name === "get_sales_analytics")).toHaveLength(2);
-    expect(mocks.calls.filter((name) => name === "get_store_analytics")).toHaveLength(2);
+    expect(mocks.decrypt).toHaveBeenCalledWith("encrypted-api-key");
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    expect(mocks.request).toHaveBeenCalledWith("sk_rest_test_key", "/store");
+    expect(mocks.pages.mock.calls.filter((call: unknown[]) => call[1] === "products")).toHaveLength(1);
+    expect(mocks.pages.mock.calls.filter((call: unknown[]) => call[1] === "sales")).toHaveLength(2);
     expect(month.products).toEqual(rolling.products);
-    expect(mocks.calls).toContain("get_store_analytics");
+    expect(month.sales).not.toEqual(rolling.sales);
+    expect(JSON.stringify(month.sales)).not.toContain("private@example.com");
+    expect(month.coverage?.products).toMatchObject({ complete: true, fetched: 1, pages: 1, reason: null });
+  });
+
+  it("preserves net settlement fields for sync without exposing customer or settlement PII", async () => {
+    const privateSale = {
+      id: "sale-net",
+      status: "paid",
+      amount: { value: 100, currency: "XOF" },
+      net_amount: { value: 95, currency: "XOF" },
+      settlement: { amount: { value: 91, currency: "XOF" }, done_at: "2026-11-28T12:00:00Z", beneficiary_email: "private@example.com" },
+      customer: { email: "buyer@example.com", phone: "+22960000000" },
+    };
+    mocks.pages.mockImplementation(async (_key: string, resource: string) => resource === "products"
+      ? { data: [], coverage: { complete: true, pages: 1 } }
+      : { data: [privateSale], coverage: { complete: true, pages: 1 } });
+
+    const snapshot = await getChariowSnapshot({ chariow_api_key_encrypted: "encrypted-api-key" }, { fullHistory: true });
+    const restSale = snapshot.sales.data[0] as Record<string, unknown>;
+    const [persisted] = chariowSaleRows("store-1", [restSale], "user-1");
+
+    expect(restSale).toMatchObject({ net_amount: { value: 95, currency: "XOF" }, settlement: { amount: { value: 91, currency: "XOF" }, done_at: "2026-11-28T12:00:00Z" } });
+    expect(persisted.net_amount).toBe(91);
+    expect(persisted.settlement_done).toBe(true);
+    expect(JSON.stringify([restSale, persisted.raw_payload])).not.toMatch(/private@example|buyer@example|60000000|beneficiary_email|customer/);
   });
 });

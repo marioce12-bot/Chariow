@@ -43,9 +43,11 @@ export async function POST(request: Request) {
   if (!internalStoreId && !nativeStoreId) return NextResponse.json({ error: "Boutique non identifiée" }, { status: 400 });
 
   const supabase = createAdminClient();
-  // Resolve every identifier against an active, connected Chariow store. Payload user_id is never trusted.
+  // Resolve every identifier against an active Chariow store. Signed Pulses remain
+  // valid for expired OAuth/API-key connections while owners reconnect; revoked
+  // and deleted stores are still excluded. Payload user_id is never trusted.
   const lookup = supabase.from("stores").select("id,user_id,store_name,connected_at,chariow_store_id")
-    .eq("platform", "chariow").eq("is_active", true).eq("connection_status", "connected");
+    .eq("platform", "chariow").eq("is_active", true).in("connection_status", ["connected", "expired"]);
   const { data: store, error: storeError } = await lookup
     .eq(internalStoreId ? "id" : "chariow_store_id", internalStoreId ?? nativeStoreId!)
     .maybeSingle();

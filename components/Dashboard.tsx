@@ -53,6 +53,8 @@ import { StudioHomeOnboarding, type StudioCreationMode } from "./dashboard/Studi
 import { NotificationCenter } from "./NotificationCenter";
 import { NotificationsView } from "./NotificationsView";
 import { useFirstStoreOnboarding } from "./dashboard/useFirstStoreOnboarding";
+import { ChariowApiKeyFlow } from "./dashboard/ChariowApiKeyFlow";
+import { ChariowKeyNoticePopup } from "./dashboard/ChariowKeyNoticePopup";
 
 import { NavigationDataProvider, useNavigationData, useNavigationCache } from "./dashboard/NavigationDataCache";
 import { DASHBOARD_ANALYTICS_REFRESH_MS, getDashboardAnalyticsUrl } from "@/lib/dashboard-analytics-periods";
@@ -258,6 +260,8 @@ function DashboardWorkspace() {
     };
   }, []);
   const [stores, setStores] = useState<StoreData[]>([]);
+  const [showChariowConnectionGate, setShowChariowConnectionGate] = useState(false);
+  const [chariowApiKeyFlowOpen, setChariowApiKeyFlowOpen] = useState(false);
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   // Boutique réellement utilisée pour l'onglet "Pub" et le lancement d'une campagne : celle choisie
   // dans le sélecteur (si elle existe encore), sinon la première. Avant, on prenait toujours stores[0].
@@ -279,6 +283,23 @@ function DashboardWorkspace() {
   const [experienceLevel, setExperienceLevel] = useState<string>("experienced");
   const [trainingNextSection, setTrainingNextSection] = useState<string | null>(null);
   const [loginTrainingDismissed, setLoginTrainingDismissed] = useState(false);
+
+  const refreshStoresAfterConnection = useCallback(async () => {
+    try {
+      const response = await fetch("/api/stores", { cache: "no-store" });
+      if (!response.ok) throw new Error("stores request failed");
+      const result = await response.json();
+      const nextStores = Array.isArray(result?.stores) ? result.stores : [];
+      setStores(nextStores);
+      setShowChariowConnectionGate(result?.show_chariow_connection_gate === true);
+      setStoresLoadFailed(false);
+      const connected = nextStores.find((store: StoreData) => store.platform === "chariow" && store.connection_status === "connected" && store.has_api_key)
+        ?? nextStores.find((store: StoreData) => store.platform === "shopify" && store.connection_status === "connected");
+      setSelectedStoreId(connected?.id ?? nextStores[0]?.id ?? null);
+    } catch {
+      setStoresLoadFailed(true);
+    }
+  }, []);
 
   const userFirstName = userName ? (userName.trim().split(/\s+/)[0] || "créateur") : null;
   const {
@@ -468,6 +489,7 @@ function DashboardWorkspace() {
         if (cancelled) return;
         const nextStores = Array.isArray(storeResult?.stores) ? storeResult.stores : [];
         setStores(nextStores);
+        setShowChariowConnectionGate(storeResult?.show_chariow_connection_gate === true);
         setStoresLoadFailed(false);
 
         // Si la boutique mémorisée n'existe plus (supprimée, déconnectée), on se rabat sur la première.
@@ -568,7 +590,7 @@ function DashboardWorkspace() {
   // before the effect has had a chance to set its loading flag.
   const storeDataLoading = overviewLoading || analyticsStoreId !== activeStoreId;
   const snapshotView = ["Vue d'ensemble", "Rapports", "Studio"].includes(active);
-  const needsStoreConnection = shouldShowStoreConnectionGate({ stores, loading: loadingData, loadFailed: storesLoadFailed, offline: isOffline, subscriptionExpired });
+  const needsStoreConnection = showChariowConnectionGate && shouldShowStoreConnectionGate({ stores, loading: loadingData, loadFailed: storesLoadFailed, offline: isOffline, subscriptionExpired });
   const dashboardDataUnavailable = !loadingData && storesLoadFailed;
 
   useEffect(() => {
@@ -806,7 +828,13 @@ function DashboardWorkspace() {
       onClose={dismissStudioHomeOnboarding}
       onSelectMode={selectStudioHomeMode}
     />
-    {needsStoreConnection && <StoreConnectionGate stores={stores} failed={["failed", "expired", "revoked"].includes(searchParams.get("chariow") ?? "")} onSignOut={signOut} onConnectStart={onboarding.beginConnection} />}
+    {notificationUserId && !loadingData && <ChariowKeyNoticePopup key={notificationUserId} onConnect={() => setChariowApiKeyFlowOpen(true)} />}
+    {chariowApiKeyFlowOpen && <ChariowApiKeyFlow
+      storeId={stores.find((store) => store.platform === "chariow" && store.is_active && !store.has_api_key && ["pending", "failed", "expired", "revoked"].includes(store.connection_status ?? ""))?.id ?? null}
+      onConnected={() => { setChariowApiKeyFlowOpen(false); void refreshStoresAfterConnection(); }}
+      onCancel={() => setChariowApiKeyFlowOpen(false)}
+    />}
+    {needsStoreConnection && <StoreConnectionGate stores={stores} failed={["failed", "expired", "revoked"].includes(searchParams.get("chariow") ?? "")} onSignOut={signOut} onConnectStart={onboarding.beginConnection} onStoreConnected={refreshStoresAfterConnection} />}
     {trainingWelcomeOpen ? <TrainingWelcome subscription={subscription} onDismiss={onboarding.stage === "training" ? closeTrainingMessage : closeLoginTrainingMessage} /> : null}
     {onboardingOpen && onboarding.stage !== "training" && !recurringTrainingWelcome && <FirstStoreWelcome stage={onboarding.stage as "welcome" | "tour"} subscription={subscription} onTryStudio={() => { if (beginnerProfile && !hasActivePaidTrainingSubscription(subscription)) openTrainingMessage("Studio"); else { handleTourStepChange(null); setActive("Studio"); setMoreOpen(false); setGuideMenuTarget(null); onboarding.dismiss(); } }} onDismiss={() => { handleTourStepChange(null); if (beginnerProfile && !hasActivePaidTrainingSubscription(subscription) && onboarding.stage === "welcome") openTrainingMessage(); else onboarding.dismiss(); }} onTourStepChange={handleTourStepChange} />}
     </>

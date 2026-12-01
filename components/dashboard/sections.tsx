@@ -18,6 +18,7 @@ import { SubscriptionPurchaseConfirmation } from "@/components/dashboard/Subscri
 import { VideoDownloadButton } from "@/components/studio/VideoDownloadButton";
 import { resolveStudioPreviewMedia } from "@/components/studio/preview-media";
 import { StorePlatformDialog } from "@/components/dashboard/StorePlatformDialog";
+import { ChariowApiKeyFlow } from "@/components/dashboard/ChariowApiKeyFlow";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatMoney, formatMoneyInUSD } from "@/lib/format";
 import { toUsd } from "@/lib/currency";
@@ -69,13 +70,15 @@ export function StoreOnboarding() {
   const [error, setError] = useState("");
   const [platform, setPlatform] = useState<"chariow" | "shopify">("chariow");
   const [shop, setShop] = useState("");
+  const [showChariowApiKeyFlow, setShowChariowApiKeyFlow] = useState(false);
 
   async function connect() {
     setError("");
     setSaving(true);
     try {
       if (platform === "chariow") {
-        window.location.href = "/api/integrations/chariow/connect";
+        setShowChariowApiKeyFlow(true);
+        setSaving(false);
         return;
       }
       const domain = shop.trim().toLowerCase();
@@ -107,6 +110,7 @@ export function StoreOnboarding() {
           {saving ? t("sectionsExtra.onboarding.loading") : platform === "shopify" ? (locale === "en" ? "Connect Shopify" : "Connecter Shopify") : t("sectionsExtra.onboarding.connect")} <ArrowRight size={15} />
         </button>
       </div>
+      {showChariowApiKeyFlow && <ChariowApiKeyFlow onConnected={() => setShowChariowApiKeyFlow(false)} onCancel={() => setShowChariowApiKeyFlow(false)} />}
     </div>
   );
 }
@@ -2415,6 +2419,7 @@ export function StoresView({ stores, subscription, onStoresChange, onBackToSetti
   const [shopifyDomain, setShopifyDomain] = useState("");
   const [showShopifyForm, setShowShopifyForm] = useState(false);
   const [showPlatformDialog, setShowPlatformDialog] = useState(false);
+  const [chariowFlowStoreId, setChariowFlowStoreId] = useState<string | null | false>(false);
   const shopifyInput = useRef<HTMLInputElement>(null);
   const currentPlan: PlanId = "starter";
   const maxStores = planMaxStores(currentPlan);
@@ -2425,33 +2430,26 @@ export function StoresView({ stores, subscription, onStoresChange, onBackToSetti
   function choosePlatform(platform: "chariow" | "shopify") {
     if (saving || storeLimitReached) return;
     setError("");
-    if (platform === "chariow") void connectChariow();
+    if (platform === "chariow") connectChariow();
     else setShowShopifyForm(true);
   }
 
-  async function connectChariow(storeId?: string) {
+  function connectChariow(storeId?: string) {
     if (!storeId && storeLimitReached) return;
     setError("");
-    setSaving(true);
-    try {
-      if (!storeId) {
-        const check = await fetch("/api/integrations/chariow/connect/check");
-        const checkData = await check.json().catch(() => ({}));
-        if (!check.ok) {
-          if (checkData.code === "STORE_LIMIT") setError(checkData.error ?? "Limite de boutiques atteinte.");
-          else setError(checkData.error ?? "Impossible de lancer la connexion Chariow.");
-          return;
-        }
-      }
+    setShowPlatformDialog(false);
+    setChariowFlowStoreId(storeId ?? null);
+  }
 
-      const target = storeId
-        ? `/api/integrations/chariow/connect?store_id=${encodeURIComponent(storeId)}`
-        : "/api/integrations/chariow/connect";
-      window.location.href = target;
+  async function refreshAfterChariowConnection() {
+    setChariowFlowStoreId(false);
+    try {
+      const response = await fetch("/api/stores", { cache: "no-store" });
+      if (!response.ok) throw new Error("stores refresh failed");
+      const result = await response.json();
+      onStoresChange(Array.isArray(result?.stores) ? result.stores : []);
     } catch {
-      setError(locale === "en" ? "Unable to start the Chariow connection. Please try again." : "Impossible de lancer la connexion Chariow. Réessaie.");
-    } finally {
-      setSaving(false);
+      setError(locale === "en" ? "The store connected, but its details could not be refreshed yet." : "La boutique est connectée, mais sa liste n’a pas pu être actualisée.");
     }
   }
 
@@ -2540,12 +2538,13 @@ export function StoresView({ stores, subscription, onStoresChange, onBackToSetti
         <button className="btn btn-dark" type="submit" disabled={saving || storeLimitReached}>{locale === "en" ? "Connect Shopify" : "Connecter Shopify"}</button>
       </form>}
       </StorePlatformDialog>}
+      {chariowFlowStoreId !== false && <ChariowApiKeyFlow storeId={chariowFlowStoreId} onConnected={() => void refreshAfterChariowConnection()} onCancel={() => setChariowFlowStoreId(false)} />}
       {error && !showPlatformDialog && <p className="store-error" role="alert">{localizeSystemMessage(error, locale)}</p>}
 
       <div className="app-card" style={{ maxWidth: 760 }}>
         {stores.map((store) => {
           const status = store.connection_status ?? "pending";
-          const canDisconnect = status === "connected";
+          const canDisconnect = status === "connected" && (store.platform !== "chariow" || store.has_api_key === true);
           return (
             <div className="store-row" key={store.id}>
               <div className="store-logo">
