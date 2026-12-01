@@ -61,6 +61,14 @@ const flowCopy: Record<string, { fr: string; en: string }> = {
   inputLabel: { fr: "Clé API Chariow", en: "Chariow API key" },
   close: { fr: "Fermer", en: "Close" },
   generic: { fr: "Une erreur est survenue. Vérifie ta clé et réessaie.", en: "Something went wrong. Check your key and try again." },
+  charIowApiError: { fr: "Chariow a refusé une requête. Vérifie les accès de la clé ou réessaie plus tard.", en: "Chariow rejected a request. Check the key's permissions or try again later." },
+  invalidStore: { fr: "Chariow n’a pas renvoyé l’identifiant de boutique attendu. Contacte-nous pour vérifier la connexion.", en: "Chariow did not return a usable store identifier. Contact us to check the connection." },
+  storeMismatch: { fr: "Cette clé appartient à une autre boutique Chariow. Choisis la bonne boutique Vendeo ou utilise une nouvelle connexion.", en: "This key belongs to another Chariow store. Choose the matching Vendeo store or start a new connection." },
+  storeNotFound: { fr: "La boutique Vendeo sélectionnée est introuvable. Actualise la page puis réessaie.", en: "The selected Vendeo store could not be found. Refresh the page and try again." },
+  lookupFailed: { fr: "Impossible de vérifier l’enregistrement de la boutique. Réessaie plus tard.", en: "We couldn't check the store record. Please try again later." },
+  limitCheckFailed: { fr: "Impossible de vérifier la limite de boutiques. Réessaie plus tard.", en: "We couldn't check your store limit. Please try again later." },
+  encryptionUnavailable: { fr: "La connexion sécurisée est indisponible. Réessaie plus tard.", en: "Secure connection storage is temporarily unavailable. Please try again later." },
+  saveFailed: { fr: "La clé est valide, mais Vendeo n’a pas pu enregistrer la connexion. Réessaie plus tard.", en: "The key is valid, but Vendeo couldn't save the connection. Please try again later." },
 };
 
 function readSavedStep(): FlowStep {
@@ -79,6 +87,8 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
+  const [genericError, setGenericError] = useState(false);
   const [scopes, setScopes] = useState<string[]>([]);
   const [modalOpen, setModalOpen] = useState(true);
   const [success, setSuccess] = useState(false);
@@ -134,6 +144,8 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
     const keyInput = event.currentTarget.querySelector<HTMLInputElement>('input[type="password"]');
     setBusy(true);
     setError("");
+    setErrorCode("");
+    setGenericError(false);
     setScopes([]);
     try {
       const body: { apiKey: string; storeId?: string } = { apiKey };
@@ -155,6 +167,7 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
         return;
       }
 
+      setErrorCode(typeof payload?.code === "string" ? payload.code : "UNKNOWN");
       switch (payload?.code) {
         case "INVALID_KEY_FORMAT":
         case "INVALID_API_KEY":
@@ -184,8 +197,33 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
         case "CHARIOW_UNAVAILABLE":
           setError(copy("unavailable"));
           break;
+        case "CHARIOW_API_ERROR":
+          setError(copy("charIowApiError"));
+          break;
+        case "INVALID_STORE_RESPONSE":
+          setError(copy("invalidStore"));
+          break;
+        case "STORE_MISMATCH":
+          setError(copy("storeMismatch"));
+          break;
+        case "STORE_NOT_FOUND":
+          setError(copy("storeNotFound"));
+          break;
+        case "STORE_LOOKUP_FAILED":
+          setError(copy("lookupFailed"));
+          break;
+        case "STORE_LIMIT_CHECK_FAILED":
+          setError(copy("limitCheckFailed"));
+          break;
+        case "ENCRYPTION_UNAVAILABLE":
+          setError(copy("encryptionUnavailable"));
+          break;
+        case "STORE_SAVE_FAILED":
+          setError(copy("saveFailed"));
+          break;
         default:
           setError(copy("generic"));
+          setGenericError(true);
       }
     } catch {
       setError(copy("unavailable"));
@@ -227,7 +265,7 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
         <input
           type="password"
           value={apiKey}
-          onChange={(event) => { setApiKey(event.target.value); setError(""); setScopes([]); }}
+          onChange={(event) => { setApiKey(event.target.value); setError(""); setErrorCode(""); setGenericError(false); setScopes([]); }}
           autoComplete="off"
           spellCheck={false}
           autoCapitalize="off"
@@ -235,7 +273,7 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
           style={{ width: "100%", boxSizing: "border-box", border: "1px solid #ccd5e1", borderRadius: 9, minHeight: 46, padding: "10px 12px", font: "inherit" }}
         />
       </label>
-      {error ? <p role="alert" style={{ color: "#ad2727", lineHeight: 1.45 }}>{error}</p> : null}
+      {error ? <p role="alert" style={{ color: "#ad2727", lineHeight: 1.45 }}>{error}{genericError ? <><br /><small style={{ fontSize: 12 }}>Code : {errorCode || "UNKNOWN"} · <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">{copy("help")}</a></small></> : null}</p> : null}
       {scopes.length > 0 ? <ul aria-label={copy("scopes")} style={{ marginTop: -4, paddingLeft: 23, lineHeight: 1.5 }}>{scopes.map((scope, index) => <li key={`${scope}-${index}`}>{scope}</li>)}</ul> : null}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
         <button type="submit" style={primaryButtonStyle} disabled={busy || !apiKey.trim()}>{busy ? (en ? "Connecting…" : "Connexion…") : copy("submit")}</button>

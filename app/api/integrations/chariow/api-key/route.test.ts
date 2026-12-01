@@ -18,6 +18,19 @@ vi.mock("@/lib/shop/cache", () => ({ invalidateUserStoreList: mocks.invalidateUs
 vi.mock("@/lib/crypto", () => ({ encryptSecret: mocks.encryptSecret }));
 vi.mock("@/lib/chariow/api-client", () => ({
   probeChariowApiKey: mocks.probeChariowApiKey,
+  ChariowProbeError: class extends Error {
+    step: string;
+    upstreamHttpStatus: number | null;
+    storeResponseFields: string[];
+    apiError: Error | null;
+    constructor(step: string, upstreamHttpStatus: number | null, storeResponseFields: string[] = [], apiError: Error | null = null) {
+      super("Probe failed");
+      this.step = step;
+      this.upstreamHttpStatus = upstreamHttpStatus;
+      this.storeResponseFields = storeResponseFields;
+      this.apiError = apiError;
+    }
+  },
   ChariowApiError: class extends Error {
     status: number;
     missingScopes: string[];
@@ -89,7 +102,7 @@ function setup({
   mocks.createAdminClient.mockReturnValue(adminSupabase);
   mocks.resolveUserMaxStores.mockResolvedValue(3);
   mocks.encryptSecret.mockImplementation(() => "encrypted:opaque-ciphertext");
-  mocks.probeChariowApiKey.mockResolvedValue({ store: { id: STORE_ID, name: "Test store", logo_url: "https://cdn.example/store.png" } });
+  mocks.probeChariowApiKey.mockResolvedValue({ store: { id: STORE_ID, name: "Test store", logo_url: "https://cdn.example/store.png" }, storeResponseFields: ["data.store.id", "data.store.name"] });
   return { inserted, updated, userSupabase, adminSupabase };
 }
 
@@ -120,6 +133,20 @@ describe("POST /api/integrations/chariow/api-key", () => {
     expect(mocks.probeChariowApiKey).not.toHaveBeenCalled();
   });
 
+  it("logs only safe failure metadata with the save step and store field names", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    setup({ ownStores: [{ id: "vendeo-row", platform: "chariow", chariow_store_id: "a-different-store", is_active: true, connection_status: "connected", chariow_api_key_encrypted: null }] });
+    mocks.probeChariowApiKey.mockResolvedValue({ store: { id: "store_ab12", name: "Private Store Name" }, storeResponseFields: ["data.store.id", "data.store.name"] });
+    const response = await POST(request({ apiKey: API_KEY, storeId: "vendeo-row" }));
+    expect(response.status).toBe(409);
+    expect(errorSpy).toHaveBeenCalledWith("[chariow-api-key] connection_failed", {
+      code: "STORE_MISMATCH", step: "save", upstreamHttpStatus: 200,
+      storeResponseFields: ["data.store.id", "data.store.name"],
+    });
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(API_KEY);
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("Private Store Name");
+  });
+
   it("returns a clear invalid-key message for Chariow 401", async () => {
     const ApiError = (await import("@/lib/chariow/api-client")).ChariowApiError;
     mocks.probeChariowApiKey.mockRejectedValue(new ApiError(401));
@@ -134,6 +161,20 @@ describe("POST /api/integrations/chariow/api-key", () => {
     const response = await POST(request({ apiKey: API_KEY }));
     expect(response.status).toBe(403);
     expect(await responseBody(response)).toMatchObject({ code: "MISSING_SCOPES", missing_scopes: ["sales.read"] });
+  });
+
+  it("logs the failed upstream step and status without response values", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { ChariowProbeError, ChariowApiError: ApiError } = await import("@/lib/chariow/api-client");
+    const upstreamError = new ApiError(422);
+    mocks.probeChariowApiKey.mockRejectedValue(new ChariowProbeError("products", 422, ["data.store.id", "data.store.name"], upstreamError));
+    const response = await POST(request({ apiKey: API_KEY }));
+    expect(await responseBody(response)).toMatchObject({ code: "CHARIOW_API_ERROR" });
+    expect(errorSpy).toHaveBeenCalledWith("[chariow-api-key] connection_failed", {
+      code: "CHARIOW_API_ERROR", step: "products", upstreamHttpStatus: 422,
+      storeResponseFields: ["data.store.id", "data.store.name"],
+    });
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(API_KEY);
   });
 
   it("does not claim default missing scopes when Chariow omits the exact list", async () => {

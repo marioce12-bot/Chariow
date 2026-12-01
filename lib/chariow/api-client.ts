@@ -11,6 +11,8 @@ const MAX_PAGES = 1000;
 type ErrorOptions = {
   missingScopes?: string[];
   retryAfterSeconds?: number;
+  responseFieldNames?: string[];
+  cloudflareBlocked?: boolean;
 };
 
 /** An API error with only status and explicitly useful retry/scope metadata. */
@@ -18,6 +20,8 @@ export class ChariowApiError extends Error {
   readonly status: number;
   readonly missingScopes: string[];
   readonly retryAfterSeconds: number | undefined;
+  readonly responseFieldNames: string[];
+  readonly cloudflareBlocked: boolean;
 
   constructor(status: number, options: ErrorOptions = {}) {
     const message = status === 401
@@ -34,6 +38,27 @@ export class ChariowApiError extends Error {
     this.status = status;
     this.missingScopes = options.missingScopes ?? [];
     this.retryAfterSeconds = options.retryAfterSeconds;
+    this.responseFieldNames = options.responseFieldNames ?? [];
+    this.cloudflareBlocked = options.cloudflareBlocked ?? false;
+  }
+}
+
+export type ChariowProbeStep = "store" | "products" | "sales";
+
+/** Adds safe diagnostic context without retaining response values or credentials. */
+export class ChariowProbeError extends Error {
+  readonly step: ChariowProbeStep;
+  readonly upstreamHttpStatus: number | null;
+  readonly storeResponseFields: string[];
+  readonly apiError: ChariowApiError | null;
+
+  constructor(step: ChariowProbeStep, upstreamHttpStatus: number | null, storeResponseFields: string[] = [], apiError: ChariowApiError | null = null) {
+    super(`Chariow key verification failed during ${step}.`);
+    this.name = "ChariowProbeError";
+    this.step = step;
+    this.upstreamHttpStatus = upstreamHttpStatus;
+    this.storeResponseFields = storeResponseFields;
+    this.apiError = apiError;
   }
 }
 
@@ -134,7 +159,7 @@ export async function requestChariowApi(
             headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
             signal: controller.signal,
           });
-          const parsed = response.ok || response.status === 403 ? await readJson(response) : undefined;
+          const parsed = response.ok || response.status >= 400 ? await readJson(response) : undefined;
           return { response, parsed };
         } finally {
           clearTimeout(timeout);
@@ -162,13 +187,20 @@ export async function requestChariowApi(
     if (!response.ok) {
       if (response.status === 403) {
         const scopes = parsed?.valid ? scopesFrom(parsed.value) : { present: false };
+        const payload = parsed?.valid ? asRecord(parsed.value) : {};
         const missingScopes = scopes.present && Array.isArray(scopes.value)
           && scopes.value.every((scope) => typeof scope === "string" && scope.length > 0)
           ? scopes.value as string[]
           : [];
-        throw new ChariowApiError(403, missingScopes.length ? { missingScopes } : {});
+        throw new ChariowApiError(403, {
+          ...(missingScopes.length ? { missingScopes } : {}),
+          responseFieldNames: parsed?.valid ? responseFieldPaths(parsed.value) : [],
+          cloudflareBlocked: payload.cloudflare_error === true,
+        });
       }
-      throw new ChariowApiError(response.status);
+      throw new ChariowApiError(response.status, {
+        responseFieldNames: parsed?.valid ? responseFieldPaths(parsed.value) : [],
+      });
     }
 
     if (!parsed?.valid) throw new ChariowApiError(response.status);
@@ -261,13 +293,53 @@ export async function listChariowPages(
   };
 }
 
-/** Checks the store, products and sales scopes in sequence. */
-export async function probeChariowApiKey(apiKey: string): Promise<{ store: unknown }> {
-  const storeResponse = await requestChariowApi(apiKey, "/store");
-  await requestChariowApi(apiKey, "/products", { per_page: 1 });
-  await requestChariowApi(apiKey, "/sales", { per_page: 1 });
+function responseFieldPaths(value: unknown, prefix = "", depth = 0): string[] {
+  const record = asRecord(value);
+  if (depth >= 4) return [];
+  return Object.entries(record).flatMap(([key, child]) => {
+    const path = prefix ? `${prefix}.${key}` : key;
+    return [path, ...responseFieldPaths(child, path, depth + 1)];
+  });
+}
 
-  const data = asRecord(storeResponse).data ?? storeResponse;
-  const store = asRecord(data).store ?? data;
-  return { store };
+function storeRecordFromResponse(response: unknown): Record<string, unknown> {
+  const root = asRecord(response);
+  const data = asRecord(root.data);
+  const candidates = [asRecord(data.store), asRecord(root.store), data, root];
+  const idKeys = ["id", "store_id", "storeId", "uuid"];
+  for (const candidate of candidates) {
+    const key = idKeys.find((name) => candidate[name] !== undefined);
+    if (!key) continue;
+    const rawId = candidate[key];
+    const id = typeof rawId === "string" || typeof rawId === "number" ? String(rawId).trim() : "";
+    if (id && id.length <= 128 && !/[\u0000-\u001f\u007f]/.test(id)) {
+      return { ...candidate, id };
+    }
+  }
+  return candidates.find((candidate) => Object.keys(candidate).length > 0) ?? {};
+}
+
+async function runProbeStep(
+  apiKey: string,
+  step: ChariowProbeStep,
+  params?: Record<string, string | number | undefined>,
+  storeResponseFields: string[] = [],
+): Promise<unknown> {
+  try {
+    return await requestChariowApi(apiKey, `/${step}`, params);
+  } catch (error) {
+    const status = error instanceof ChariowApiError ? error.status : null;
+    const apiError = error instanceof ChariowApiError ? error : null;
+    throw new ChariowProbeError(step, status, step === "store" && apiError ? apiError.responseFieldNames : storeResponseFields, apiError);
+  }
+}
+
+/** Checks the store, products and sales scopes in sequence. */
+export async function probeChariowApiKey(apiKey: string): Promise<{ store: unknown; storeResponseFields: string[] }> {
+  const rawStore = await runProbeStep(apiKey, "store");
+  const storeResponseFields = responseFieldPaths(rawStore);
+  const store = storeRecordFromResponse(rawStore);
+  await runProbeStep(apiKey, "products", { per_page: 1 }, storeResponseFields);
+  await runProbeStep(apiKey, "sales", { per_page: 1 }, storeResponseFields);
+  return { store, storeResponseFields };
 }
