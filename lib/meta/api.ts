@@ -263,3 +263,30 @@ export async function searchMetaInterests(query: string, accessToken: string, op
     return [{ id, name, ...(Number.isFinite(audienceSize) && audienceSize > 0 ? { audienceSize } : {}) }];
   });
 }
+
+
+export interface MetaLocaleSuggestion {
+  key: number;
+  name: string;
+}
+
+/** Recherche des langues disponibles dans l’outil de ciblage Meta (type=adlocale). */
+export async function searchMetaLocales(query: string, accessToken: string): Promise<MetaLocaleSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+  const response = await fetchMetaGraph(graphUrl("search", {
+    type: "adlocale",
+    q: trimmed.slice(0, 60),
+    limit: "15",
+    access_token: accessToken,
+  }), { cache: "no-store" });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok) throw createMetaGraphError(json?.error, response.status, "Recherche de langues Meta indisponible");
+  const rows = Array.isArray(json.data) ? json.data as Array<Record<string, unknown>> : [];
+  return rows.flatMap((row): MetaLocaleSuggestion[] => {
+    const key = Number(row.key);
+    const name = typeof row.name === "string" ? row.name.trim() : "";
+    if (!Number.isInteger(key) || key <= 0 || !name) return [];
+    return [{ key, name }];
+  });
+}

@@ -275,6 +275,7 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
       maxAge: effectiveMaxAge,
       interests: campaign.meta_targeting?.interests ?? [],
       gender: campaign.meta_targeting?.gender ?? null,
+      locales: Array.isArray(campaign.meta_targeting?.locales) ? campaign.meta_targeting.locales : [],
       objective: effectiveObjective,
       pixelId: effectiveObjective === "sales" ? pixelId : null,
       endTime,

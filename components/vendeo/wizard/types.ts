@@ -3,7 +3,7 @@
 import { WORLD_COUNTRIES } from "@/lib/geo/countries";
 import { DEFAULT_META_CTA, LEGACY_META_CTA, normalizeMetaCta, type MetaCtaType } from "@/lib/meta/cta";
 import { stripVendeoCampaignTracking } from "@/lib/meta/tracking";
-import type { MetaGenderTarget, MetaInterestTarget } from "@/lib/ad-campaigns/meta-targeting";
+import type { MetaGenderTarget, MetaInterestTarget, MetaLocaleTarget } from "@/lib/ad-campaigns/meta-targeting";
 import { isMetaCountryGroup, metaCountryGroupLabel } from "@/lib/ad-campaigns/geo";
 
 export type Platform = "meta" | "tiktok" | "pinterest";
@@ -76,6 +76,8 @@ export interface WizardState {
   /** Filtres Meta facultatifs; null/[] signifie une audience sans filtre supplémentaire. */
   metaGender: MetaGenderTarget | null;
   metaInterests: MetaInterestTarget[];
+  /** Langues d’interface ciblées (Meta). Vide = toutes les langues. */
+  metaLocales: MetaLocaleTarget[];
 
   // Étape 4
   dailyBudget: number; // budget net qui alimente réellement la campagne (en $, converti au taux Meta/TikTok du compte)
@@ -106,7 +108,7 @@ export interface EditableCampaign {
   call_to_action?: string | null;
   advantage_creative?: boolean | null;
   advantage_audience?: boolean | null;
-  meta_targeting?: { gender?: MetaGenderTarget | null; interests?: MetaInterestTarget[] } | null;
+  meta_targeting?: { gender?: MetaGenderTarget | null; interests?: MetaInterestTarget[]; locales?: MetaLocaleTarget[] } | null;
   countries?: string[] | null;
   geo_targeting?: { countries?: string[]; country_groups?: string[]; regions?: { key: string; name: string }[]; cities?: { key: string; name: string }[] } | null;
   min_age?: number | null;
@@ -146,6 +148,7 @@ export const DEFAULT_WIZARD_STATE: WizardState = {
   maxAge: 45,
   metaGender: null,
   metaInterests: [],
+  metaLocales: [],
   dailyBudget: 5, // en $ (minimum 1) : l'ancienne valeur 2000 datait du budget en F CFA
   durationDays: 5,
   campaignId: null,
@@ -197,8 +200,8 @@ export function buildGeoTargeting(locations: GeoLocation[]) {
   };
 }
 
-export function buildMetaTargeting(state: Pick<WizardState, "metaGender" | "metaInterests">) {
-  return { gender: state.metaGender, interests: state.metaInterests };
+export function buildMetaTargeting(state: Pick<WizardState, "metaGender" | "metaInterests"> & Partial<Pick<WizardState, "metaLocales">>) {
+  return { gender: state.metaGender, interests: state.metaInterests, locales: state.metaLocales ?? [] };
 }
 
 /** Reconstruit les lieux ciblés d'une campagne existante (régions/villes si
@@ -254,6 +257,7 @@ export function wizardStateFromCampaign(campaign: EditableCampaign, storeId: str
     maxAge: (campaign.advantage_audience ?? DEFAULT_WIZARD_STATE.advantageAudience) ? 65 : campaign.max_age ?? DEFAULT_WIZARD_STATE.maxAge,
     metaGender: campaign.meta_targeting?.gender === "male" || campaign.meta_targeting?.gender === "female" ? campaign.meta_targeting.gender : null,
     metaInterests: Array.isArray(campaign.meta_targeting?.interests) ? campaign.meta_targeting.interests : [],
+    metaLocales: Array.isArray(campaign.meta_targeting?.locales) ? campaign.meta_targeting.locales : [],
     dailyBudget: Number(campaign.daily_budget) || DEFAULT_WIZARD_STATE.dailyBudget,
     durationDays: campaign.duration_days || DEFAULT_WIZARD_STATE.durationDays,
     campaignId: campaign.id,
