@@ -226,6 +226,8 @@ export async function createMetaAdSet(input: {
   /** Ciblage Meta facultatif : intérêt(s) provenant de la recherche Meta et genre choisi. */
   interests?: Array<{ id: string; name: string }>;
   gender?: "male" | "female" | null;
+  /** Langues d’interface ciblées (identifiants Meta « locales »). Vide = toutes les langues. */
+  locales?: Array<{ key: number; name: string }>;
 }) {
   const countryGroups = (input.geoTargeting?.country_groups ?? []).filter(isMetaCountryGroup);
   const hasPreciseTargeting = !!(input.geoTargeting && (countryGroups.length > 0 || (input.geoTargeting.regions?.length ?? 0) > 0 || (input.geoTargeting.cities?.length ?? 0) > 0));
@@ -255,7 +257,7 @@ export async function createMetaAdSet(input: {
     // créative — voir ADVANTAGE_CREATIVE_FEATURES plus bas.)
     targeting_automation: { advantage_audience: input.advantageAudience ? 1 : 0 },
   };
-  Object.assign(targeting, buildMetaAudienceFields({ gender: input.gender ?? null, interests: input.interests ?? [] }));
+  Object.assign(targeting, buildMetaAudienceFields({ gender: input.gender ?? null, interests: input.interests ?? [], locales: input.locales ?? [] }));
   // Omit publisher_platforms and per-placement positions: Meta selects eligible placements automatically.
 
   const objective = input.objective ?? "traffic";

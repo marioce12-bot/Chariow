@@ -5,12 +5,21 @@ export interface MetaInterestTarget {
   name: string;
 }
 
+/** Langue d’interface ciblée (identifiant « locale » du ciblage Meta, ex. 9 = Français (France)). */
+export interface MetaLocaleTarget {
+  key: number;
+  name: string;
+}
+
 export interface MetaAudienceTargeting {
   gender: MetaGenderTarget | null;
   interests: MetaInterestTarget[];
+  /** Absent ou vide = toutes les langues. */
+  locales?: MetaLocaleTarget[];
 }
 
 const MAX_INTERESTS = 10;
+const MAX_LOCALES = 10;
 
 /** Normalize labels the same way exact Meta interest matching has historically done. */
 export function normalizeInterestLabel(value: string): string {
@@ -126,7 +135,20 @@ export function sanitizeMetaTargeting(value: unknown): MetaAudienceTargeting | n
         return [{ id, name }];
       }).slice(0, MAX_INTERESTS)
     : [];
-  return { gender, interests };
+  const seenLocales = new Set<number>();
+  const locales = Array.isArray(input.locales)
+    ? input.locales.flatMap((item): MetaLocaleTarget[] => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+        const candidate = item as Record<string, unknown>;
+        const key = typeof candidate.key === "number" ? candidate.key : typeof candidate.key === "string" && /^\d{1,9}$/.test(candidate.key.trim()) ? Number(candidate.key) : NaN;
+        const name = typeof candidate.name === "string" ? candidate.name.trim().slice(0, 100) : "";
+        if (!Number.isInteger(key) || key <= 0 || !name || seenLocales.has(key)) return [];
+        seenLocales.add(key);
+        return [{ key, name }];
+      }).slice(0, MAX_LOCALES)
+    : [];
+  // « locales » n’apparaît que s’il y a au moins une langue choisie : sans lui, la campagne cible toutes les langues.
+  return locales.length ? { gender, interests, locales } : { gender, interests };
 }
 
 /** Le chat conserve les libellés en langage naturel. On les convertit en choix
@@ -156,5 +178,6 @@ export function buildMetaAudienceFields(value: Partial<MetaAudienceTargeting>): 
   if (normalized.interests.length) {
     targeting.flexible_spec = [{ interests: normalized.interests.map(({ id, name }) => ({ id, name })) }];
   }
+  if (normalized.locales?.length) targeting.locales = normalized.locales.map(({ key }) => key);
   return targeting;
 }

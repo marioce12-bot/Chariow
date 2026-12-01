@@ -165,3 +165,16 @@ describe("sanitizeMetaTargeting", () => {
     expect(buildMetaAudienceFields({ gender: null, interests: [] })).toEqual({});
   });
 });
+
+describe("meta locales targeting", () => {
+  it("keeps valid languages, drops invalid or duplicate ones and omits the field when empty", () => {
+    expect(sanitizeMetaTargeting({ gender: null, interests: [], locales: [{ key: 9, name: "Français (France)" }, { key: "6", name: "English (US)" }, { key: 9, name: "Doublon" }, { key: -1, name: "x" }, { key: 3, name: "" }, "bad"] }))
+      .toEqual({ gender: null, interests: [], locales: [{ key: 9, name: "Français (France)" }, { key: 6, name: "English (US)" }] });
+    expect(sanitizeMetaTargeting({ gender: null, interests: [], locales: [] })).toEqual({ gender: null, interests: [] });
+  });
+
+  it("sends locale ids to Meta only when languages are chosen", () => {
+    expect(buildMetaAudienceFields({ gender: null, interests: [], locales: [{ key: 9, name: "Français (France)" }] })).toEqual({ locales: [9] });
+    expect(buildMetaAudienceFields({ gender: null, interests: [], locales: [] })).toEqual({});
+  });
+});
