@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { LocationSearchInput } from "./LocationSearchInput";
 import { deriveCountries, type WizardState } from "./types";
-import type { MetaInterestTarget, MetaLocaleTarget } from "@/lib/ad-campaigns/meta-targeting";
+import { META_LANGUAGE_SHORTCUTS, pickLocalesForLanguage, type MetaInterestTarget, type MetaLocaleTarget } from "@/lib/ad-campaigns/meta-targeting";
 import { useI18n } from "@/lib/i18n/i18n";
 import { MIN_META_AD_AGE } from "@/lib/ad-campaigns/age";
 
@@ -89,6 +89,27 @@ export function Step3Audience({ state, patch, onNext, onBack }: StepProps) {
     setLocaleQuery("");
     setLocaleResults([]);
   };
+  const [groupLoading, setGroupLoading] = useState<string | null>(null);
+  const [groupMessage, setGroupMessage] = useState("");
+  // Un clic ajoute toutes les variantes de la langue proposées par Meta (ex. English (US) et English (UK)).
+  const addLanguageGroup = async (term: string) => {
+    if (!state.metaAdAccountId || groupLoading) return;
+    setGroupLoading(term);
+    setGroupMessage("");
+    try {
+      const params = new URLSearchParams({ q: term, account_id: state.metaAdAccountId });
+      const response = await fetch(`/api/integrations/meta/locale-search?${params}`);
+      const data = response.ok ? await response.json() : { results: [] };
+      const results: MetaLocaleTarget[] = Array.isArray(data.results) ? data.results : [];
+      const additions = pickLocalesForLanguage(term, results, selectedLocales);
+      if (additions.length) patch({ metaLocales: [...selectedLocales, ...additions] });
+      else setGroupMessage(en ? "No new variants found for this language." : "Aucune nouvelle variante trouvée pour cette langue.");
+    } catch {
+      setGroupMessage(en ? "Language search is unavailable. Try again." : "Recherche de langues indisponible. Réessaie.");
+    } finally {
+      setGroupLoading(null);
+    }
+  };
   const removeLocale = (key: number) => patch({ metaLocales: selectedLocales.filter((locale) => locale.key !== key) });
 
   const addInterest = (option: MetaInterestTarget) => {
@@ -146,15 +167,16 @@ export function Step3Audience({ state, patch, onNext, onBack }: StepProps) {
               {en ? "Languages (optional)" : "Langues (facultatif)"}
             </label>
             <p className="mb-2 text-xs text-gray-500">
-              {en ? "Only show your ad to people whose Facebook/Instagram language matches. Leave empty to reach everyone: this does not translate your ad." : "Montre ta publicité uniquement aux personnes dont la langue de Facebook/Instagram correspond. Laisse vide pour toucher tout le monde : cela ne traduit pas ta publicité."}
+              {en ? "Only show your ad to people whose Facebook/Instagram language matches. One click on a language adds all its variants; you can remove some. Leave empty to reach everyone: this does not translate your ad." : "Montre ta publicité uniquement aux personnes dont la langue de Facebook/Instagram correspond. Un clic sur une langue ajoute toutes ses variantes ; tu peux en retirer. Laisse vide pour toucher tout le monde : cela ne traduit pas ta publicité."}
             </p>
             <div className="mb-2 flex flex-wrap gap-2">
-              {(en ? ["English", "French", "Spanish", "Portuguese", "Arabic"] : ["Français", "Anglais", "Espagnol", "Portugais", "Arabe"]).map((label) => (
-                <button key={label} type="button" onClick={() => setLocaleQuery(label)} disabled={!state.metaAdAccountId} className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:border-indigo-300 hover:bg-indigo-50 disabled:opacity-50">
-                  {label}
+              {META_LANGUAGE_SHORTCUTS.map(({ term, fr, en: enLabel }) => (
+                <button key={term} type="button" onClick={() => void addLanguageGroup(term)} disabled={!state.metaAdAccountId || groupLoading !== null} className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:border-indigo-300 hover:bg-indigo-50 disabled:opacity-50">
+                  {groupLoading === term ? (en ? "Adding…" : "Ajout…") : `+ ${en ? enLabel : fr}`}
                 </button>
               ))}
             </div>
+            {groupMessage ? <p className="mb-2 text-xs text-gray-500" role="status">{groupMessage}</p> : null}
             <input
               id="meta-locale-search"
               type="search"

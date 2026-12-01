@@ -151,6 +151,27 @@ export function sanitizeMetaTargeting(value: unknown): MetaAudienceTargeting | n
   return locales.length ? { gender, interests, locales } : { gender, interests };
 }
 
+/** Langues proposées en raccourci : `term` est le nom utilisé par Meta pour la recherche de langues. */
+export const META_LANGUAGE_SHORTCUTS = [
+  { term: "English", fr: "Anglais", en: "English" },
+  { term: "French", fr: "Français", en: "French" },
+  { term: "Spanish", fr: "Espagnol", en: "Spanish" },
+  { term: "Portuguese", fr: "Portugais", en: "Portuguese" },
+  { term: "Arabic", fr: "Arabe", en: "Arabic" },
+] as const;
+
+/** Toutes les variantes d’une langue renvoyées par Meta (ex. English (US), English (UK)), sans doublon ni langue déjà choisie. */
+export function pickLocalesForLanguage(term: string, results: MetaLocaleTarget[], alreadySelected: MetaLocaleTarget[] = [], limit = MAX_LOCALES): MetaLocaleTarget[] {
+  const prefix = term.trim().toLocaleLowerCase();
+  if (!prefix) return [];
+  const taken = new Set(alreadySelected.map(({ key }) => key));
+  const room = Math.max(0, limit - alreadySelected.length);
+  return results
+    .filter(({ key, name }) => !taken.has(key) && name.trim().toLocaleLowerCase().startsWith(prefix))
+    .filter((locale, index, all) => all.findIndex(({ key }) => key === locale.key) === index)
+    .slice(0, room);
+}
+
 /** Le chat conserve les libellés en langage naturel. On les convertit en choix
  * Meta exacts avant toute création de campagne; aucun intérêt ambigu n’est
  * sélectionné silencieusement. */
