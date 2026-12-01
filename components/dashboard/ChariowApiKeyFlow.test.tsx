@@ -63,9 +63,10 @@ describe("ChariowApiKeyFlow", () => {
     const link = container.querySelector<HTMLAnchorElement>('a[href="https://app.chariow.com"]');
     expect(link?.getAttribute("target")).toBe("_blank");
     expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(container.textContent).toContain("Démonstration vidéo bientôt disponible");
+    expect(container.textContent).not.toContain("Démonstration vidéo");
 
     await moveToPaste();
+    expect(container.textContent).not.toContain("Coller depuis le presse-papiers");
     expect(window.sessionStorage.getItem(CHARIOW_API_KEY_STEP_STORAGE_KEY)).toBe("paste");
     await fillSecret(container.querySelector<HTMLInputElement>('input[type="password"]'));
     expect(window.sessionStorage.getItem(CHARIOW_API_KEY_STEP_STORAGE_KEY)).toBe("paste");
@@ -79,20 +80,6 @@ describe("ChariowApiKeyFlow", () => {
     expect(container.querySelector<HTMLInputElement>('input[type="password"]')).not.toBeNull();
     expect(container.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe("");
     expect(window.sessionStorage.getItem(CHARIOW_API_KEY_STEP_STORAGE_KEY)).toBe("paste");
-  });
-
-  it("pastes clipboard text into memory without persisting the key", async () => {
-    const readText = vi.fn().mockResolvedValue(secret);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText } });
-    await renderFlow({ embedded: true });
-    await moveToPaste();
-    const paste = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Coller depuis le presse-papiers");
-    await act(async () => { paste?.click(); await Promise.resolve(); });
-    expect(readText).toHaveBeenCalledOnce();
-    expect(container.querySelector<HTMLInputElement>("input")?.value).toBe(secret);
-    expect(window.sessionStorage.getItem(CHARIOW_API_KEY_STEP_STORAGE_KEY)).toBe("paste");
-    expect(window.sessionStorage.getItem(CHARIOW_API_KEY_STEP_STORAGE_KEY)).not.toContain(secret);
-    expect(window.localStorage.length).toBe(0);
   });
 
   it("posts the key without rendering a response leak, clears it and calls onConnected", async () => {
