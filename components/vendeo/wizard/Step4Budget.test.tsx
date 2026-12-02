@@ -60,6 +60,18 @@ describe("Step4Budget scheduling", () => {
     expect(duration?.disabled).toBe(true);
   });
 
+  it("sends a reference duration (never 0) when continuous and the duration field was emptied", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ campaign: { id: "c1" } }) });
+    vi.stubGlobal("fetch", fetchMock);
+    await renderStep({ continuous: true, durationDays: 0, product: { id: "p1", name: "Produit", description: null, price: null, currency: null, image: null } });
+    const launch = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Lancer la campagne");
+    await act(async () => { launch?.click(); await Promise.resolve(); });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.duration_days).toBe(30);
+    expect(body.is_continuous).toBe(true);
+    expect(body.start_at).toBeNull();
+  });
+
   it("keeps the fixed duration and immediate launch on other networks", async () => {
     await renderStep({ platform: "tiktok", continuous: true, startMode: "scheduled" });
     expect(container.textContent).not.toContain("Diffusion continue");
