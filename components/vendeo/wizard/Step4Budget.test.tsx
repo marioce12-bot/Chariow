@@ -11,13 +11,13 @@ vi.mock("@/lib/i18n/i18n", () => ({ useI18n: () => ({ locale: "fr", t: (key: str
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
-async function renderStep(state: Partial<WizardState> = {}) {
+async function renderStep(state: Partial<WizardState> = {}, launchesDirectly = true) {
   const patch = vi.fn();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(async () => {
-    root.render(createElement(Step4Budget, { state: { ...DEFAULT_WIZARD_STATE, ...state }, patch, onNext: vi.fn(), onBack: vi.fn(), launchesDirectly: true }));
+    root.render(createElement(Step4Budget, { state: { ...DEFAULT_WIZARD_STATE, ...state }, patch, onNext: vi.fn(), onBack: vi.fn(), launchesDirectly }));
   });
   return patch;
 }
@@ -36,6 +36,18 @@ describe("Step4Budget scheduling", () => {
     expect(container.textContent).toContain("Diffusion continue (sans date de fin)");
     expect(container.querySelector("#campaign-start-at")).toBeNull();
     expect(container.textContent).toContain("Lancer la campagne");
+  });
+
+  it("says the campaign is sent to the platform, not saved as a draft, when the next step launches it", async () => {
+    await renderStep();
+    expect(container.textContent).toContain("Quand tu appuies sur Lancer");
+    expect(container.textContent).not.toContain("enregistrée comme brouillon");
+  });
+
+  it("keeps the draft wording when the flow does not launch directly", async () => {
+    await renderStep({}, false);
+    expect(container.textContent).toContain("enregistrée comme brouillon");
+    expect(container.textContent).toContain("Continuer");
   });
 
   it("shows the date field when scheduled and blocks launch until a valid future date is set", async () => {

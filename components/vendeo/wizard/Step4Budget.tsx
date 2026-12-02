@@ -166,7 +166,8 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
     }
   };
 
-  const directLaunch = launchesDirectly && !editing;
+  // Le parcours parent indique si l'étape suivante envoie la campagne à la plateforme (nouvelle campagne, ou modification suivie d'un lancement).
+  const directLaunch = launchesDirectly;
 
   return (
     <div className="space-y-4">

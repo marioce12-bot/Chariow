@@ -305,7 +305,7 @@ export function LaunchAdWizard({ storeId, onClose, onLaunched, initialProduct, e
             />
           )}
           {step === 3 && <Step3Audience state={state} patch={patch} onNext={next} onBack={back} />}
-          {step === 4 && <Step4Budget state={state} patch={patch} onNext={next} onBack={back} />}
+          {step === 4 && <Step4Budget state={state} patch={patch} onNext={next} onBack={back} launchesDirectly={directLaunch} />}
           {step === 5 && state.campaignId && (
             <div className="space-y-4">
               {directLaunch
