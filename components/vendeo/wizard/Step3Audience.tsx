@@ -14,6 +14,13 @@ interface StepProps {
   onBack: () => void;
 }
 
+/** Message lisible quand la recherche de langues échoue côté Meta ou côté serveur (au lieu d’un faux « aucune langue »). */
+function describeLocaleError(code: string, en: boolean): string {
+  if (code === "NO_ACTIVE_ACCOUNT") return en ? "No active Meta ad account found. Reconnect your Meta account." : "Aucun compte Meta Ads actif trouvé. Reconnecte ton compte Meta.";
+  if (code === "NETWORK") return en ? "Network error. Check your connection and try again." : "Erreur réseau. Vérifie ta connexion puis réessaie.";
+  return `${en ? "Meta could not search languages" : "Meta n’a pas pu rechercher les langues"} (${code}).`;
+}
+
 /** Étape 3/5 — Pays, âge et critères Meta facultatifs. */
 export function Step3Audience({ state, patch, onNext, onBack }: StepProps) {
   const { locale } = useI18n();
@@ -31,6 +38,7 @@ export function Step3Audience({ state, patch, onNext, onBack }: StepProps) {
   const [localeQuery, setLocaleQuery] = useState("");
   const [localeResults, setLocaleResults] = useState<MetaLocaleTarget[]>([]);
   const [localeLoading, setLocaleLoading] = useState(false);
+  const [localeError, setLocaleError] = useState("");
   const selectedLocales = state.metaLocales ?? [];
 
   const updateLocations = (locations: WizardState["locations"]) => {
@@ -70,11 +78,15 @@ export function Step3Audience({ state, patch, onNext, onBack }: StepProps) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLocaleLoading(true);
+      setLocaleError("");
       const params = new URLSearchParams({ q: query, account_id: state.metaAdAccountId! });
       fetch(`/api/integrations/meta/locale-search?${params}`, { signal: controller.signal })
-        .then((response) => response.ok ? response.json() : { results: [] })
-        .then((data) => setLocaleResults(Array.isArray(data.results) ? data.results : []))
-        .catch(() => { if (!controller.signal.aborted) setLocaleResults([]); })
+        .then((response) => response.ok ? response.json() : { results: [], error: `HTTP ${response.status}` })
+        .then((data) => {
+          setLocaleResults(Array.isArray(data.results) ? data.results : []);
+          if (typeof data.error === "string" && data.error) setLocaleError(data.error);
+        })
+        .catch(() => { if (!controller.signal.aborted) { setLocaleResults([]); setLocaleError("NETWORK"); } })
         .finally(() => { if (!controller.signal.aborted) setLocaleLoading(false); });
     }, 300);
     return () => {
@@ -99,11 +111,13 @@ export function Step3Audience({ state, patch, onNext, onBack }: StepProps) {
     try {
       const params = new URLSearchParams({ q: term, account_id: state.metaAdAccountId });
       const response = await fetch(`/api/integrations/meta/locale-search?${params}`);
-      const data = response.ok ? await response.json() : { results: [] };
+      const data = response.ok ? await response.json() : { results: [], error: `HTTP ${response.status}` };
       const results: MetaLocaleTarget[] = Array.isArray(data.results) ? data.results : [];
       const additions = pickLocalesForLanguage(term, results, selectedLocales);
       if (additions.length) patch({ metaLocales: [...selectedLocales, ...additions] });
-      else setGroupMessage(en ? "No new variants found for this language." : "Aucune nouvelle variante trouvée pour cette langue.");
+      else if (typeof data.error === "string" && data.error) setGroupMessage(describeLocaleError(data.error, en));
+      else if (results.length) setGroupMessage(en ? "These language variants are already selected." : "Ces variantes de langue sont déjà sélectionnées.");
+      else setGroupMessage(en ? "Meta returned no variants for this language." : "Meta n’a renvoyé aucune variante pour cette langue.");
     } catch {
       setGroupMessage(en ? "Language search is unavailable. Try again." : "Recherche de langues indisponible. Réessaie.");
     } finally {
@@ -191,7 +205,7 @@ export function Step3Audience({ state, patch, onNext, onBack }: StepProps) {
             {localeQuery.trim().length >= 2 ? (
               <div className="mt-2 overflow-hidden rounded-lg border border-gray-200 bg-white" role="listbox" aria-label={en ? "Meta language suggestions" : "Suggestions de langues Meta"}>
                 {localeLoading ? <p className="px-3 py-2 text-sm text-gray-500">{en ? "Searching Meta…" : "Recherche auprès de Meta…"}</p> : null}
-                {!localeLoading && localeResults.length === 0 ? <p className="px-3 py-2 text-sm text-gray-500">{en ? "No languages found." : "Aucune langue trouvée."}</p> : null}
+                {!localeLoading && localeResults.length === 0 ? <p className="px-3 py-2 text-sm text-gray-500">{localeError ? describeLocaleError(localeError, en) : (en ? "No languages found." : "Aucune langue trouvée.")}</p> : null}
                 {!localeLoading ? localeResults.filter((option) => !selectedLocales.some((selected) => selected.key === option.key)).map((option) => (
                   <button key={option.key} type="button" role="option" aria-selected="false" onClick={() => addLocale(option)} disabled={selectedLocales.length >= 10} className="block w-full border-b border-gray-100 px-3 py-2 text-left text-sm last:border-0 hover:bg-indigo-50 disabled:opacity-50">
                     {option.name}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildInterestSearchQueries, buildMetaAudienceFields, normalizeInterestLabel, pickBestMetaInterest, rankMetaInterestCandidates, pickLocalesForLanguage, resolveExactMetaInterests, sanitizeMetaTargeting, stripInterestDisambiguation } from "./meta-targeting";
+import { buildInterestSearchQueries, buildMetaAudienceFields, normalizeInterestLabel, pickBestMetaInterest, rankMetaInterestCandidates, metaLanguageSearchTerm, pickLocalesForLanguage, resolveExactMetaInterests, sanitizeMetaTargeting, stripInterestDisambiguation } from "./meta-targeting";
 
 describe("sanitizeMetaTargeting", () => {
   it("strips only one final parenthetical disambiguation group", () => {
@@ -198,5 +198,24 @@ describe("pickLocalesForLanguage", () => {
     expect(pickLocalesForLanguage("English", results, [{ key: 6, name: "English (US)" }])).toEqual([{ key: 24, name: "English (UK)" }]);
     const nine = Array.from({ length: 9 }, (_, index) => ({ key: 100 + index, name: `Autre ${index}` }));
     expect(pickLocalesForLanguage("English", results, nine)).toEqual([{ key: 6, name: "English (US)" }]);
+  });
+});
+
+describe("language search tolerance", () => {
+  it("converts French and Spanish language names to the English term Meta searches on", () => {
+    expect(metaLanguageSearchTerm("Français")).toBe("French");
+    expect(metaLanguageSearchTerm("francais")).toBe("French");
+    expect(metaLanguageSearchTerm("Espagnol")).toBe("Spanish");
+    expect(metaLanguageSearchTerm("arabe")).toBe("Arabic");
+    expect(metaLanguageSearchTerm("Allemand")).toBe("German");
+    expect(metaLanguageSearchTerm("Yoruba")).toBe("Yoruba");
+  });
+
+  it("matches names returned in English, in French, without accents, or with a different prefix", () => {
+    expect(pickLocalesForLanguage("French", [{ key: 9, name: "French (France)" }, { key: 10, name: "French (Canada)" }, { key: 6, name: "English (US)" }]).map(({ key }) => key)).toEqual([9, 10]);
+    expect(pickLocalesForLanguage("French", [{ key: 9, name: "Français (France)" }]).map(({ key }) => key)).toEqual([9]);
+    expect(pickLocalesForLanguage("Spanish", [{ key: 23, name: "Espagnol (Espagne)" }, { key: 7, name: "Espagnol (Amérique latine)" }]).map(({ key }) => key)).toEqual([23, 7]);
+    expect(pickLocalesForLanguage("English", [{ key: 77, name: "Pidgin English" }]).map(({ key }) => key)).toEqual([77]);
+    expect(pickLocalesForLanguage("Portuguese", [{ key: 31, name: "English (US)" }])).toEqual([]);
   });
 });

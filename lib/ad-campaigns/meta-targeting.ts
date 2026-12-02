@@ -160,16 +160,47 @@ export const META_LANGUAGE_SHORTCUTS = [
   { term: "Arabic", fr: "Arabe", en: "Arabic" },
 ] as const;
 
-/** Toutes les variantes d’une langue renvoyées par Meta (ex. English (US), English (UK)), sans doublon ni langue déjà choisie. */
+function foldLanguageText(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().trim();
+}
+
+/** Autres noms courants → nom utilisé par Meta pour la recherche de langues (Meta cherche en anglais). */
+const LANGUAGE_ALIASES: Record<string, string> = {
+  allemand: "German", german: "German", deutsch: "German",
+  italien: "Italian", italian: "Italian",
+  swahili: "Swahili", kiswahili: "Swahili",
+  chinois: "Chinese", chinese: "Chinese",
+  russe: "Russian", russian: "Russian",
+  turc: "Turkish", turkish: "Turkish",
+  neerlandais: "Dutch", dutch: "Dutch",
+  hindi: "Hindi",
+};
+
+/** Terme à envoyer à Meta : « français » → « French », « espagnol » → « Spanish », etc. Sinon le texte tapé. */
+export function metaLanguageSearchTerm(query: string): string {
+  const folded = foldLanguageText(query);
+  for (const shortcut of META_LANGUAGE_SHORTCUTS) {
+    if (folded === foldLanguageText(shortcut.fr) || folded === foldLanguageText(shortcut.en) || folded === foldLanguageText(shortcut.term)) return shortcut.term;
+  }
+  return LANGUAGE_ALIASES[folded] ?? query.trim();
+}
+
+/** Toutes les variantes d’une langue renvoyées par Meta (ex. English (US), English (UK)), sans doublon ni langue déjà choisie.
+ *  Accepte les noms en anglais comme en français (« French (France) » ou « Français (France) »), sans tenir compte des accents. */
 export function pickLocalesForLanguage(term: string, results: MetaLocaleTarget[], alreadySelected: MetaLocaleTarget[] = [], limit = MAX_LOCALES): MetaLocaleTarget[] {
-  const prefix = term.trim().toLocaleLowerCase();
-  if (!prefix) return [];
+  const canonical = metaLanguageSearchTerm(term);
+  const shortcut = META_LANGUAGE_SHORTCUTS.find((item) => item.term === canonical);
+  const prefixes = Array.from(new Set([canonical, term, shortcut?.fr, shortcut?.en].filter((value): value is string => Boolean(value && value.trim())).map(foldLanguageText)));
+  if (!prefixes.length) return [];
   const taken = new Set(alreadySelected.map(({ key }) => key));
   const room = Math.max(0, limit - alreadySelected.length);
-  return results
-    .filter(({ key, name }) => !taken.has(key) && name.trim().toLocaleLowerCase().startsWith(prefix))
-    .filter((locale, index, all) => all.findIndex(({ key }) => key === locale.key) === index)
-    .slice(0, room);
+  const fresh = results
+    .filter(({ key, name }) => !taken.has(key) && name.trim())
+    .filter((locale, index, all) => all.findIndex(({ key }) => key === locale.key) === index);
+  const byPrefix = fresh.filter(({ name }) => prefixes.some((prefix) => foldLanguageText(name).startsWith(prefix)));
+  // Repli : un nom qui contient la langue (ex. « Pidgin English ») plutôt que de ne rien ajouter.
+  const matches = byPrefix.length ? byPrefix : fresh.filter(({ name }) => prefixes.some((prefix) => foldLanguageText(name).includes(prefix)));
+  return matches.slice(0, room);
 }
 
 /** Le chat conserve les libellés en langage naturel. On les convertit en choix
