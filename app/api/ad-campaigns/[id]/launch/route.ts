@@ -13,6 +13,7 @@ import { launchTikTok } from "@/lib/tiktok/launch";
 import { launchPinterest } from "@/lib/pinterest/api";
 import { PINTEREST_TAG_REQUIRED_CODE, isPinterestConversionTagError, pinterestTagShortMessage } from "@/lib/pinterest/tag-help";
 import { META_PIXEL_REQUIRED_CODE } from "@/lib/meta/pixel-help";
+import { metaEndTime, scheduledStartForMeta } from "@/lib/ad-campaigns/schedule";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -80,7 +81,7 @@ export async function POST(request: Request, context: Context) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const { data: campaign, error: campaignError } = await supabase
     .from("ad_campaigns")
-    .select("id,store_id,title,product_name,platform,objective,effective_objective,daily_budget,duration_days,countries,geo_targeting,meta_targeting,min_age,max_age,destination_url,ad_text,media_url,carousel_urls,call_to_action,advantage_creative,advantage_audience,status,external_error,meta_ad_account_id,meta_page_id,tiktok_ad_account_id,pinterest_ad_account_id,external_campaign_id,external_adset_id,external_ad_id")
+    .select("id,store_id,title,product_name,platform,objective,effective_objective,daily_budget,duration_days,start_at,is_continuous,countries,geo_targeting,meta_targeting,min_age,max_age,destination_url,ad_text,media_url,carousel_urls,call_to_action,advantage_creative,advantage_audience,status,external_error,meta_ad_account_id,meta_page_id,tiktok_ad_account_id,pinterest_ad_account_id,external_campaign_id,external_adset_id,external_ad_id")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -188,7 +189,9 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
   }
   const effectiveObjective = trafficFallbackConfirmed ? "traffic" : campaign.objective;
   const durationDays = Number(campaign.duration_days);
-  const endTime = Number.isFinite(durationDays) && durationDays > 0 ? new Date(Date.now() + durationDays * 86400000).toISOString() : null;
+  // Début programmé (encore dans le futur) et fin : aucune en diffusion continue, sinon début + durée.
+  const startTime = scheduledStartForMeta(campaign.start_at);
+  const endTime = metaEndTime({ startAt: campaign.start_at, durationDays, continuous: campaign.is_continuous === true });
   // Réglages Advantage+ du wizard. Campagne sans valeur enregistrée (antérieure au réglage) :
   // créative activée, audience désactivée.
   const advantageCreative = campaign.advantage_creative !== false;
@@ -279,6 +282,7 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
       objective: effectiveObjective,
       pixelId: effectiveObjective === "sales" ? pixelId : null,
       endTime,
+      startTime,
       advantageAudience,
       status: "ACTIVE",
     });

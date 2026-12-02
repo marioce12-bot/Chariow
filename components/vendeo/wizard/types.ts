@@ -5,6 +5,7 @@ import { DEFAULT_META_CTA, LEGACY_META_CTA, normalizeMetaCta, type MetaCtaType }
 import { stripVendeoCampaignTracking } from "@/lib/meta/tracking";
 import type { MetaGenderTarget, MetaInterestTarget, MetaLocaleTarget } from "@/lib/ad-campaigns/meta-targeting";
 import { isMetaCountryGroup, metaCountryGroupLabel } from "@/lib/ad-campaigns/geo";
+import { isoToLocalInput } from "@/lib/ad-campaigns/schedule";
 
 export type Platform = "meta" | "tiktok" | "pinterest";
 export type Objective = "sales" | "traffic" | "engagement" | "leads";
@@ -82,6 +83,12 @@ export interface WizardState {
   // Étape 4
   dailyBudget: number; // budget net qui alimente réellement la campagne (en $, converti au taux Meta/TikTok du compte)
   durationDays: number;
+  /** Lancement : "now" = dès le clic sur Lancer ; "scheduled" = à la date `startAt` (Meta uniquement). */
+  startMode: "now" | "scheduled";
+  /** Début programmé au format du champ datetime-local (fuseau de l'utilisateur). Vide = lancement immédiat. */
+  startAt: string;
+  /** Diffusion continue (Meta) : pas de date de fin. `durationDays` n'est alors qu'une référence pour l'estimation du budget. */
+  continuous: boolean;
 
   // Rempli après création du brouillon (étape 4 → étape 5)
   campaignId: string | null;
@@ -115,6 +122,8 @@ export interface EditableCampaign {
   max_age?: number | null;
   daily_budget: number | string;
   duration_days: number;
+  start_at?: string | null;
+  is_continuous?: boolean | null;
   meta_ad_account_id?: string | null;
   meta_page_id?: string | null;
   tiktok_ad_account_id?: string | null;
@@ -151,6 +160,9 @@ export const DEFAULT_WIZARD_STATE: WizardState = {
   metaLocales: [],
   dailyBudget: 5, // en $ (minimum 1) : l'ancienne valeur 2000 datait du budget en F CFA
   durationDays: 5,
+  startMode: "now",
+  startAt: "",
+  continuous: false,
   campaignId: null,
 };
 
@@ -260,6 +272,11 @@ export function wizardStateFromCampaign(campaign: EditableCampaign, storeId: str
     metaLocales: Array.isArray(campaign.meta_targeting?.locales) ? campaign.meta_targeting.locales : [],
     dailyBudget: Number(campaign.daily_budget) || DEFAULT_WIZARD_STATE.dailyBudget,
     durationDays: campaign.duration_days || DEFAULT_WIZARD_STATE.durationDays,
+    // Un début programmé déjà passé n'a plus de sens : la campagne repart en lancement immédiat.
+    ...(campaign.start_at && new Date(campaign.start_at).getTime() > Date.now()
+      ? { startMode: "scheduled" as const, startAt: isoToLocalInput(campaign.start_at) }
+      : { startMode: "now" as const, startAt: "" }),
+    continuous: campaign.is_continuous === true,
     campaignId: campaign.id,
     editingCampaignId: campaign.id,
   };

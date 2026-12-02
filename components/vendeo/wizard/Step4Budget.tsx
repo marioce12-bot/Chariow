@@ -5,6 +5,7 @@ import { useState } from "react";
 import { buildGeoTargeting, buildMetaTargeting } from "./types";
 import type { WizardState } from "./types";
 import { useI18n } from "@/lib/i18n/i18n";
+import { MAX_SCHEDULE_DAYS, MIN_SCHEDULE_LEAD_MINUTES, localInputToIso } from "@/lib/ad-campaigns/schedule";
 
 interface StepProps {
   state: WizardState;
@@ -48,7 +49,32 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
     patch({ durationDays: value });
   };
 
+  // Lancement programmé et diffusion continue : Meta uniquement (TikTok et Pinterest gardent début immédiat + durée fixe).
+  const isMeta = state.platform === "meta";
+  const scheduled = isMeta && state.startMode === "scheduled";
+  const continuous = isMeta && state.continuous;
+  const startIso = scheduled ? localInputToIso(state.startAt) : null;
+  const startError = !scheduled ? null
+    : !startIso ? (en ? "Choose a start date and time." : "Choisis une date et une heure de lancement.")
+    : new Date(startIso).getTime() < Date.now() + MIN_SCHEDULE_LEAD_MINUTES * 60_000 ? (en ? `The start must be at least ${MIN_SCHEDULE_LEAD_MINUTES} minutes from now.` : `Le lancement doit être dans au moins ${MIN_SCHEDULE_LEAD_MINUTES} minutes.`)
+    : new Date(startIso).getTime() > Date.now() + MAX_SCHEDULE_DAYS * 86_400_000 ? (en ? `The start cannot be more than ${MAX_SCHEDULE_DAYS} days away.` : `Le lancement ne peut pas dépasser ${MAX_SCHEDULE_DAYS} jours.`)
+    : null;
+  const updateStartMode = (startMode: "now" | "scheduled") => {
+    discardDraft();
+    patch({ startMode, ...(startMode === "now" ? { startAt: "" } : {}) });
+  };
+  const updateStartAt = (startAt: string) => {
+    discardDraft();
+    patch({ startAt });
+  };
+  const updateContinuous = (value: boolean) => {
+    discardDraft();
+    patch({ continuous: value });
+  };
+  const scheduleFields = { start_at: startIso, is_continuous: continuous };
+
   const createDraft = async () => {
+    if (startError) { setError(startError); return; }
     if (state.campaignId && !editing) {
       onNext();
       return;
@@ -78,6 +104,7 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
             max_age: state.maxAge,
             daily_budget: state.dailyBudget,
             duration_days: state.durationDays,
+            ...scheduleFields,
             meta_ad_account_id: state.metaAdAccountId,
             meta_page_id: state.metaPageId,
             call_to_action: state.callToAction,
@@ -116,6 +143,7 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
           maxAge: state.maxAge,
           daily_budget: state.dailyBudget,
           duration_days: state.durationDays,
+          ...scheduleFields,
           meta_ad_account_id: state.metaAdAccountId,
           meta_page_id: state.metaPageId,
           call_to_action: state.callToAction,
@@ -154,6 +182,37 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
         />
       </div>
 
+      {isMeta ? (
+        <fieldset className="space-y-2">
+          <legend className="mb-1.5 text-sm font-semibold text-gray-700">{en ? "Start" : "Lancement"}</legend>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {([
+              { value: "now", label: en ? "Launch now" : "Lancer maintenant", hint: en ? "Starts as soon as Meta approves the ad." : "Démarre dès que Meta valide la pub." },
+              { value: "scheduled", label: en ? "Schedule" : "Programmer", hint: en ? "Pick a date and time." : "Choisis une date et une heure." },
+            ] as const).map((option) => (
+              <label key={option.value} className={`flex cursor-pointer items-start gap-2 rounded-lg border bg-white px-3 py-2 text-sm ${state.startMode === option.value ? "border-indigo-500 ring-1 ring-indigo-200" : "border-gray-200"}`}>
+                <input type="radio" name="campaign-start-mode" className="mt-1" checked={state.startMode === option.value} onChange={() => updateStartMode(option.value)} />
+                <span><span className="block font-medium text-gray-900">{option.label}</span><span className="block text-xs text-gray-500">{option.hint}</span></span>
+              </label>
+            ))}
+          </div>
+          {scheduled ? (
+            <div>
+              <label htmlFor="campaign-start-at" className="mb-1.5 block text-xs font-semibold text-gray-700">{en ? "Start date and time (your local time)" : "Date et heure de début (ton heure locale)"}</label>
+              <input
+                id="campaign-start-at"
+                type="datetime-local"
+                value={state.startAt}
+                min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000 + MIN_SCHEDULE_LEAD_MINUTES * 60_000).toISOString().slice(0, 16)}
+                onChange={(e) => updateStartAt(e.target.value)}
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900"
+              />
+              {startError ? <p className="mt-1 text-xs text-[#991B1B]">{startError}</p> : null}
+            </div>
+          ) : null}
+        </fieldset>
+      ) : null}
+
       <div>
         <label className="mb-1.5 block text-sm font-semibold text-gray-700">
           {en ? "Duration (days)" : "Durée (jours)"}
@@ -164,12 +223,31 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
           max={90}
           value={state.durationDays}
           onChange={(e) => updateDurationDays(Number(e.target.value))}
-          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400"
+          disabled={continuous}
+          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
         />
       </div>
 
+      {isMeta ? (
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3">
+          <input type="checkbox" checked={state.continuous} onChange={(e) => updateContinuous(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            <span className="block text-sm font-semibold text-gray-700">{en ? "Run continuously (no end date)" : "Diffusion continue (sans date de fin)"}</span>
+            <span className="block text-xs text-gray-500">
+              {continuous
+                ? (en ? "The ad keeps running every day at your daily budget until you pause or stop it in Vendeo or Meta. Keep an eye on your spending." : "La pub continue chaque jour à ton budget quotidien jusqu'à ce que tu la mettes en pause ou l'arrêtes dans Vendeo ou Meta. Surveille tes dépenses.")
+                : (en ? "Off: the ad stops automatically at the end of the duration above." : "Désactivée : la pub s'arrête automatiquement à la fin de la durée ci-dessus.")}
+            </span>
+          </span>
+        </label>
+      ) : null}
+
       <p className="text-xs text-gray-500">
-        {directLaunch
+        {directLaunch && scheduled
+          ? (en
+            ? "When you press Schedule, the campaign is created and sent to the ad platform now, and starts delivering at the date you chose. The platform bills the budget directly to your ad account."
+            : "Quand tu appuies sur Programmer, la campagne est créée puis envoyée à la plateforme publicitaire maintenant, et commence à diffuser à la date choisie. La plateforme facture le budget directement sur ton compte publicitaire.")
+          : directLaunch
           ? (en
             ? "When you press Launch, the campaign is created and sent straight to the ad platform. The platform bills the budget directly to your ad account, and may take a little time to review the ad."
             : "Quand tu appuies sur Lancer, la campagne est créée puis envoyée directement à la plateforme publicitaire. La plateforme facture le budget directement sur ton compte publicitaire et peut mettre un peu de temps à valider la publicité.")
@@ -185,11 +263,11 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
           {en ? "Back" : "Retour"}
         </button>
         <button
-          disabled={loading}
+          disabled={loading || Boolean(startError)}
           onClick={() => void createDraft()}
           className="rounded-lg bg-[#6366F1] px-5 py-2 text-sm font-semibold text-white disabled:opacity-40"
         >
-          {loading ? (en ? "Saving…" : "Enregistrement…") : directLaunch ? (en ? "Launch campaign" : "Lancer la campagne") : (en ? "Continue" : "Continuer")}
+          {loading ? (en ? "Saving…" : "Enregistrement…") : directLaunch ? (scheduled ? (en ? "Schedule campaign" : "Programmer la campagne") : (en ? "Launch campaign" : "Lancer la campagne")) : (en ? "Continue" : "Continuer")}
         </button>
       </div>
     </div>

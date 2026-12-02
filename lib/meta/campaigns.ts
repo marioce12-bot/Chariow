@@ -220,6 +220,8 @@ export async function createMetaAdSet(input: {
   objective?: "sales" | "traffic" | "engagement" | "leads";
   pixelId?: string | null;
   endTime?: string | null;
+  /** Début programmé (ISO). Absent = la diffusion démarre dès l'activation. Un début passé ou trop proche est ignoré par l'appelant. */
+  startTime?: string | null;
   /** Audience Advantage+ : Meta peut élargir l'audience au-delà du ciblage (âge, centres d'intérêt).
    *  Désactivée par défaut pour garder exactement l'âge et les lieux choisis. */
   advantageAudience?: boolean;
@@ -273,6 +275,7 @@ export async function createMetaAdSet(input: {
     status: input.status ?? "PAUSED",
   };
   if (objective === "sales" && input.pixelId) params.promoted_object = JSON.stringify({ pixel_id: input.pixelId, custom_event_type: "PURCHASE" });
+  if (input.startTime) params.start_time = input.startTime;
   if (input.endTime) {
     // Avec un budget quotidien, Meta exige une diffusion d'au moins 24 h (subcode
     // 1487793 : « Calendrier de campagne trop court »). Une durée de 1 jour calculée
@@ -280,7 +283,9 @@ export async function createMetaAdSet(input: {
     // Meta est postérieur de quelques secondes. On garantit donc au moins 25 h
     // (marge d'1 h) ; les durées plus longues ne sont pas modifiées.
     const requestedEnd = new Date(input.endTime).getTime();
-    const minimumEnd = Date.now() + 25 * 60 * 60 * 1000;
+    // Avec un début programmé, les 25 h minimales se comptent depuis ce début.
+    const startMs = input.startTime ? new Date(input.startTime).getTime() : NaN;
+    const minimumEnd = Math.max(Date.now(), Number.isFinite(startMs) ? startMs : 0) + 25 * 60 * 60 * 1000;
     params.end_time = Number.isFinite(requestedEnd) ? new Date(Math.max(requestedEnd, minimumEnd)).toISOString() : input.endTime;
   }
   // Annonceur / payeur (DSA) : sans ces deux champs Meta refuse l'ad set avec
