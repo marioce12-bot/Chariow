@@ -60,3 +60,14 @@ export function localInputToIso(value: string | null | undefined): string | null
   const date = new Date(value);
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
+
+/** Durée de référence enregistrée en diffusion continue (la colonne duration_days reste obligatoire : elle sert à l'estimation du budget). */
+export const CONTINUOUS_REFERENCE_DAYS = 30;
+
+/** Durée à enregistrer : la valeur saisie si elle est valable (1 à 90 jours), sinon, en diffusion continue uniquement, la durée de référence.
+ *  Renvoie null quand la durée est invalide et que la campagne a une fin (l'appelant répond alors « Budget ou durée invalide »). */
+export function resolveDurationDays(value: unknown, continuous: boolean): number | null {
+  const days = Number(value);
+  if (Number.isInteger(days) && days >= 1 && days <= 90) return days;
+  return continuous ? CONTINUOUS_REFERENCE_DAYS : null;
+}

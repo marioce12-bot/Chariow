@@ -5,7 +5,7 @@ import { useState } from "react";
 import { buildGeoTargeting, buildMetaTargeting } from "./types";
 import type { WizardState } from "./types";
 import { useI18n } from "@/lib/i18n/i18n";
-import { MAX_SCHEDULE_DAYS, MIN_SCHEDULE_LEAD_MINUTES, localInputToIso } from "@/lib/ad-campaigns/schedule";
+import { CONTINUOUS_REFERENCE_DAYS, MAX_SCHEDULE_DAYS, MIN_SCHEDULE_LEAD_MINUTES, localInputToIso } from "@/lib/ad-campaigns/schedule";
 
 interface StepProps {
   state: WizardState;
@@ -72,6 +72,8 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
     patch({ continuous: value });
   };
   const scheduleFields = { start_at: startIso, is_continuous: continuous };
+  // En diffusion continue la durée n'est qu'une référence : jamais 0 ni vide dans ce qui est envoyé.
+  const durationToSend = continuous && !(Number.isInteger(state.durationDays) && state.durationDays >= 1 && state.durationDays <= 90) ? CONTINUOUS_REFERENCE_DAYS : state.durationDays;
 
   const createDraft = async () => {
     if (startError) { setError(startError); return; }
@@ -103,7 +105,7 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
             min_age: state.minAge,
             max_age: state.maxAge,
             daily_budget: state.dailyBudget,
-            duration_days: state.durationDays,
+            duration_days: durationToSend,
             ...scheduleFields,
             meta_ad_account_id: state.metaAdAccountId,
             meta_page_id: state.metaPageId,
@@ -142,7 +144,7 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
           minAge: state.minAge,
           maxAge: state.maxAge,
           daily_budget: state.dailyBudget,
-          duration_days: state.durationDays,
+          duration_days: durationToSend,
           ...scheduleFields,
           meta_ad_account_id: state.metaAdAccountId,
           meta_page_id: state.metaPageId,
@@ -221,7 +223,8 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
           type="number"
           min={1}
           max={90}
-          value={state.durationDays}
+          value={continuous ? "" : state.durationDays}
+          placeholder={continuous ? (en ? "No end date" : "Sans fin") : undefined}
           onChange={(e) => updateDurationDays(Number(e.target.value))}
           disabled={continuous}
           className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"

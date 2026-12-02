@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isoToLocalInput, localInputToIso, metaEndTime, resolveSchedule, scheduledStartForMeta } from "./schedule";
+import { CONTINUOUS_REFERENCE_DAYS, isoToLocalInput, localInputToIso, metaEndTime, resolveDurationDays, resolveSchedule, scheduledStartForMeta } from "./schedule";
 
 const now = new Date("2026-12-02T08:00:00.000Z");
 const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000).toISOString();
@@ -57,5 +57,20 @@ describe("datetime-local conversion", () => {
     expect(isoToLocalInput(null)).toBe("");
     expect(localInputToIso("")).toBeNull();
     expect(localInputToIso("nope")).toBeNull();
+  });
+});
+
+describe("resolveDurationDays", () => {
+  it("keeps a valid duration", () => {
+    expect(resolveDurationDays(5, false)).toBe(5);
+    expect(resolveDurationDays("90", true)).toBe(90);
+  });
+
+  it("rejects an empty, zero or out-of-range duration when the campaign has an end", () => {
+    for (const value of [0, "", null, undefined, -1, 91, 2.5, "abc"]) expect(resolveDurationDays(value, false)).toBeNull();
+  });
+
+  it("falls back to the reference duration in continuous mode instead of failing", () => {
+    for (const value of [0, "", null, undefined, 91]) expect(resolveDurationDays(value, true)).toBe(CONTINUOUS_REFERENCE_DAYS);
   });
 });

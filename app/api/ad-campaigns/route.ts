@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret } from "@/lib/crypto";
 import { sanitizeGeoTargeting } from "@/lib/ad-campaigns/geo";
 import { sanitizeMetaTargeting } from "@/lib/ad-campaigns/meta-targeting";
-import { resolveSchedule } from "@/lib/ad-campaigns/schedule";
+import { resolveDurationDays, resolveSchedule } from "@/lib/ad-campaigns/schedule";
 import { deleteMetaCampaign, getMetaCampaignAccountId, isMetaObjectMissingError } from "@/lib/meta/campaigns";
 import { normalizeMetaCta } from "@/lib/meta/cta";
 import { parseCarouselUrls } from "@/lib/meta/carousel";
@@ -30,12 +30,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: MIN_AGE_ERROR_FR, code: "META_MIN_AGE" }, { status: 400 });
   }
   const dailyBudget = Number(body.daily_budget);
-  const durationDays = Number(body.duration_days);
+  // En diffusion continue (Meta), une durée vide ou à 0 n'est pas une erreur : on enregistre la durée de référence.
+  const durationDays = resolveDurationDays(body.duration_days, body.platform === "meta" && body.is_continuous === true);
   // Le budget quotidien est saisi en dollars ($, voir l'étape Budget) : le
   // minimum précédent (100) datait d'une époque où ce champ était en XOF et
   // rejetait donc à tort n'importe quel budget réaliste en dollars (ex: 2$,
   // 5$). Aligné sur le minimum utilisé par le parcours de budget.
-  if (!Number.isFinite(dailyBudget) || dailyBudget < 1 || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 90) {
+  if (!Number.isFinite(dailyBudget) || dailyBudget < 1 || durationDays === null) {
     return NextResponse.json({ error: "Budget ou durée invalide" }, { status: 400 });
   }
 

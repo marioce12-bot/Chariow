@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { sanitizeGeoTargeting } from "@/lib/ad-campaigns/geo";
 import { sanitizeMetaTargeting } from "@/lib/ad-campaigns/meta-targeting";
-import { resolveSchedule } from "@/lib/ad-campaigns/schedule";
+import { resolveDurationDays, resolveSchedule } from "@/lib/ad-campaigns/schedule";
 import { normalizeMetaCta } from "@/lib/meta/cta";
 import { parseCarouselUrls } from "@/lib/meta/carousel";
 import { linkCampaignMedia } from "@/lib/creative-performance/placements";
@@ -43,9 +43,10 @@ export async function PATCH(request: Request, context: Context) {
   if ("meta_targeting" in body) updates.meta_targeting = sanitizeMetaTargeting(body.meta_targeting);
   if ("geo_targeting" in body) updates.geo_targeting = sanitizeGeoTargeting(body.geo_targeting);
   const dailyBudget = Number(body.daily_budget);
-  const durationDays = Number(body.duration_days);
+  // En diffusion continue, une durée vide ou à 0 n'est pas une erreur : on enregistre la durée de référence.
+  const durationDays = resolveDurationDays(body.duration_days, body.is_continuous === true);
   if (body.daily_budget !== undefined || body.duration_days !== undefined) {
-    if (!Number.isFinite(dailyBudget) || dailyBudget < 1 || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 90) {
+    if (!Number.isFinite(dailyBudget) || dailyBudget < 1 || durationDays === null) {
       return NextResponse.json({ error: "Budget ou durée invalide" }, { status: 400 });
     }
     updates.daily_budget = dailyBudget;
