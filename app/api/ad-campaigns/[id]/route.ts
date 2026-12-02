@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { sanitizeGeoTargeting } from "@/lib/ad-campaigns/geo";
 import { sanitizeMetaTargeting } from "@/lib/ad-campaigns/meta-targeting";
+import { resolveSchedule } from "@/lib/ad-campaigns/schedule";
 import { normalizeMetaCta } from "@/lib/meta/cta";
 import { parseCarouselUrls } from "@/lib/meta/carousel";
 import { linkCampaignMedia } from "@/lib/creative-performance/placements";
@@ -51,6 +52,13 @@ export async function PATCH(request: Request, context: Context) {
     updates.duration_days = durationDays;
     updates.estimated_budget = dailyBudget * durationDays;
   }
+  // Lancement programmé / diffusion continue (Meta uniquement : la plateforme est vérifiée plus bas).
+  let scheduleUpdate: { start_at: string | null; is_continuous: boolean } | null = null;
+  if ("start_at" in body || "is_continuous" in body) {
+    const schedule = resolveSchedule(body);
+    if (!schedule.ok) return NextResponse.json({ error: schedule.error }, { status: 400 });
+    scheduleUpdate = { start_at: schedule.startAt, is_continuous: schedule.continuous };
+  }
   // Un compte publicitaire qui n'appartient pas à l'utilisateur est ignoré.
   for (const [field, table] of [["meta_ad_account_id", "meta_ad_accounts"], ["tiktok_ad_account_id", "tiktok_ad_accounts"], ["pinterest_ad_account_id", "pinterest_ad_accounts"]] as const) {
     const value = body[field];
@@ -68,6 +76,7 @@ export async function PATCH(request: Request, context: Context) {
   if (["submitting", "review", "active"].includes(current.status)) {
     return NextResponse.json({ error: "Cette campagne ne peut plus être modifiée" }, { status: 409 });
   }
+  if (scheduleUpdate && current.platform === "meta") Object.assign(updates, scheduleUpdate);
   updates.external_error = null;
 
   const { data, error } = await supabase.from("ad_campaigns").update(updates).eq("id", id).eq("user_id", user.id).select("id,status,external_error").maybeSingle();

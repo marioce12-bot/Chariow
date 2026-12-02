@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret } from "@/lib/crypto";
 import { sanitizeGeoTargeting } from "@/lib/ad-campaigns/geo";
 import { sanitizeMetaTargeting } from "@/lib/ad-campaigns/meta-targeting";
+import { resolveSchedule } from "@/lib/ad-campaigns/schedule";
 import { deleteMetaCampaign, getMetaCampaignAccountId, isMetaObjectMissingError } from "@/lib/meta/campaigns";
 import { normalizeMetaCta } from "@/lib/meta/cta";
 import { parseCarouselUrls } from "@/lib/meta/carousel";
@@ -72,6 +73,9 @@ export async function POST(request: Request) {
   // de sécurité pour Meta si aucune région/ville précise n'a été choisie.
   const geoTargeting = sanitizeGeoTargeting(body.geo_targeting);
   const metaTargeting = body.platform === "meta" ? sanitizeMetaTargeting(body.meta_targeting) : null;
+  // Lancement programmé / diffusion continue : propres à Meta (les autres réseaux gardent début immédiat + durée fixe).
+  const schedule = body.platform === "meta" ? resolveSchedule(body) : { ok: true as const, startAt: null, continuous: false };
+  if (!schedule.ok) return NextResponse.json({ error: schedule.error }, { status: 400 });
   const carouselUrls = body.platform === "meta" ? parseCarouselUrls(body.carousel_urls, typeof body.media_url === "string" ? body.media_url : null) : [];
 
   const { data, error } = await supabase.from("ad_campaigns").insert({
@@ -101,6 +105,9 @@ export async function POST(request: Request) {
     daily_budget: dailyBudget,
     duration_days: durationDays,
     estimated_budget: dailyBudget * durationDays,
+    // Colonnes écrites seulement quand le réglage est utilisé (lancement immédiat à durée fixe inchangé).
+    ...(schedule.startAt ? { start_at: schedule.startAt } : {}),
+    ...(schedule.continuous ? { is_continuous: true } : {}),
     meta_ad_account_id: metaAdAccountId,
     meta_page_id: body.platform === "meta" && typeof body.meta_page_id === "string" ? body.meta_page_id.trim() || null : null,
     call_to_action: body.platform === "meta" ? normalizeMetaCta(body.call_to_action) : null,
@@ -148,7 +155,7 @@ export async function GET(request: Request) {
     if (result.error) return NextResponse.json({ error: "Impossible de lire toutes les campagnes" }, { status: 500 });
     return NextResponse.json({ campaigns: result.rows }, { headers: { "Cache-Control": "private, no-store" } });
   }
-  let query = supabase.from("ad_campaigns").select("id,product_id,product_name,platform,status,objective,effective_objective,ad_set_name,ad_name,title,ad_text,media_url,carousel_urls,destination_url,countries,geo_targeting,meta_targeting,meta_page_id,call_to_action,advantage_creative,advantage_audience,min_age,max_age,daily_budget,duration_days,estimated_budget,external_campaign_id,external_adset_id,external_ad_id,external_error,meta_ad_account_id,tiktok_ad_account_id,pinterest_ad_account_id,autopilot_enabled,autopilot_paused_at,autopilot_pause_reason,created_at,updated_at").eq("user_id", user.id);
+  let query = supabase.from("ad_campaigns").select("id,product_id,product_name,platform,status,objective,effective_objective,ad_set_name,ad_name,title,ad_text,media_url,carousel_urls,destination_url,countries,geo_targeting,meta_targeting,meta_page_id,call_to_action,advantage_creative,advantage_audience,min_age,max_age,daily_budget,duration_days,start_at,is_continuous,estimated_budget,external_campaign_id,external_adset_id,external_ad_id,external_error,meta_ad_account_id,tiktok_ad_account_id,pinterest_ad_account_id,autopilot_enabled,autopilot_paused_at,autopilot_pause_reason,created_at,updated_at").eq("user_id", user.id);
   if (storeId) query = query.eq("store_id", storeId);
   const { data, error } = await query.order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: "Impossible de charger les campagnes" }, { status: 500 });
