@@ -55,6 +55,7 @@ import { NotificationsView } from "./NotificationsView";
 import { useFirstStoreOnboarding } from "./dashboard/useFirstStoreOnboarding";
 import { ChariowApiKeyFlow } from "./dashboard/ChariowApiKeyFlow";
 import { ChariowKeyNoticePopup } from "./dashboard/ChariowKeyNoticePopup";
+import { TrialEndingPopup } from "./dashboard/TrialEndingPopup";
 
 import { NavigationDataProvider, useNavigationData, useNavigationCache } from "./dashboard/NavigationDataCache";
 import { DASHBOARD_ANALYTICS_REFRESH_MS, getDashboardAnalyticsUrl } from "@/lib/dashboard-analytics-periods";
@@ -834,6 +835,7 @@ function DashboardWorkspace() {
       onConnected={() => { setChariowApiKeyFlowOpen(false); void refreshStoresAfterConnection(); }}
       onCancel={() => setChariowApiKeyFlowOpen(false)}
     />}
+    {subscriptionLoaded && !loadingData && !needsStoreConnection && !onboardingOpen && !trainingWelcomeOpen && <TrialEndingPopup subscription={subscription} onActivate={() => { setMoreOpen(false); setGuideMenuTarget(null); setActive("Abonnement"); }} />}
     {needsStoreConnection && <StoreConnectionGate stores={stores} failed={["failed", "expired", "revoked"].includes(searchParams.get("chariow") ?? "")} onSignOut={signOut} onConnectStart={onboarding.beginConnection} onStoreConnected={refreshStoresAfterConnection} />}
     {trainingWelcomeOpen ? <TrainingWelcome subscription={subscription} onDismiss={onboarding.stage === "training" ? closeTrainingMessage : closeLoginTrainingMessage} /> : null}
     {onboardingOpen && onboarding.stage !== "training" && !recurringTrainingWelcome && <FirstStoreWelcome stage={onboarding.stage as "welcome" | "tour"} subscription={subscription} onTryStudio={() => { if (beginnerProfile && !hasActivePaidTrainingSubscription(subscription)) openTrainingMessage("Studio"); else { handleTourStepChange(null); setActive("Studio"); setMoreOpen(false); setGuideMenuTarget(null); onboarding.dismiss(); } }} onDismiss={() => { handleTourStepChange(null); if (beginnerProfile && !hasActivePaidTrainingSubscription(subscription) && onboarding.stage === "welcome") openTrainingMessage(); else onboarding.dismiss(); }} onTourStepChange={handleTourStepChange} />}
