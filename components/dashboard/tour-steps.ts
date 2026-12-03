@@ -109,8 +109,8 @@ export const DESKTOP_DASHBOARD_TOUR_STEPS: readonly DashboardTourStep[] = [
     activeSection: "Vue d'ensemble",
     fr: "Vue d’ensemble : tes indicateurs clés",
     en: "Overview: your key metrics",
-    body: "Revenu net, Ventes, Panier moyen et Campagnes en cours restent calculés à partir des données disponibles. Sur ordinateur, les couleurs pastel distinguent les cartes KPI et le graphique Meta est moins haut; les valeurs et données ne changent pas.",
-    english: "Net revenue, Sales, Average basket and Running campaigns still use the available data. On desktop, pastel colors distinguish the KPI cards and the Meta chart is shorter; the values and data are unchanged.",
+    body: "Revenu net, Ventes et Campagnes en cours restent calculés à partir des données disponibles. Sur ordinateur, les couleurs pastel distinguent les cartes KPI et le graphique Meta est moins haut; les valeurs et données ne changent pas.",
+    english: "Net revenue, Sales and Running campaigns still use the available data. On desktop, pastel colors distinguish the KPI cards and the Meta chart is shorter; the values and data are unchanged.",
   },
   {
     id: "assistant",

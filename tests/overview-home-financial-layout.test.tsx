@@ -38,7 +38,11 @@ describe("home financial layout", () => {
     const document = new JSDOM(html).window.document;
     const grid = document.querySelector(".ov-kpi-grid");
     const cards = Array.from(grid?.children ?? []);
-    expect(cards).toHaveLength(5);
+    // Ventes totales, Bénéfices nets, Ventes, Campagnes en cours : la carte « Panier moyen » n'existe plus.
+    expect(cards).toHaveLength(4);
+    expect(cards.map((card) => card.className.replace("ov-kpi ", ""))).toEqual(["ov-kpi--gross", "ov-kpi--profit", "ov-kpi--sales", "ov-kpi--campaigns"]);
+    expect(grid?.querySelector(".ov-kpi--basket")).toBeNull();
+    expect(grid?.textContent).not.toMatch(/Panier moyen|Average basket/i);
     expect(cards[0].classList.contains("ov-kpi--gross")).toBe(true);
     expect(cards[0].textContent).toContain("Ventes totales");
     expect(cards[0].textContent).toContain("100 USD");
