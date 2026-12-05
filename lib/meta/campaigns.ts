@@ -6,6 +6,7 @@ import { LEGACY_META_CTA, normalizeMetaCta } from "./cta";
 import { buildCarouselObjectStorySpec, type CarouselCard } from "./carousel";
 import { buildMetaAudienceFields } from "@/lib/ad-campaigns/meta-targeting";
 import { isMetaCountryGroup } from "@/lib/ad-campaigns/geo";
+import { expandContinentCountries, isExpandedContinent } from "@/lib/geo/continents";
 
 type GraphResponse = Record<string, unknown>;
 
@@ -231,14 +232,17 @@ export async function createMetaAdSet(input: {
   /** Langues d’interface ciblées (identifiants Meta « locales »). Vide = toutes les langues. */
   locales?: Array<{ key: number; name: string }>;
 }) {
-  const countryGroups = (input.geoTargeting?.country_groups ?? []).filter(isMetaCountryGroup);
-  const hasPreciseTargeting = !!(input.geoTargeting && (countryGroups.length > 0 || (input.geoTargeting.regions?.length ?? 0) > 0 || (input.geoTargeting.cities?.length ?? 0) > 0));
+  const allGroups = (input.geoTargeting?.country_groups ?? []).filter(isMetaCountryGroup);
+  // Afrique/Europe : groupes natifs Meta ; les autres continents sont développés en liste de pays.
+  const countryGroups = allGroups.filter((group) => !isExpandedContinent(group));
+  const continentCountries = expandContinentCountries(allGroups);
+  const hasPreciseTargeting = !!(input.geoTargeting && (allGroups.length > 0 || (input.geoTargeting.regions?.length ?? 0) > 0 || (input.geoTargeting.cities?.length ?? 0) > 0));
   const geoLocations: Record<string, unknown> = hasPreciseTargeting
     ? {
         // Meta exige un objet par entrée ({key}), avec radius/distance_unit pour
         // les villes (rayon indicatif de 25 miles autour du centre-ville, cohérent
         // avec ce que propose Meta Ads Manager par défaut pour un ciblage ville).
-        ...(input.geoTargeting!.countries.length ? { countries: input.geoTargeting!.countries } : {}),
+        ...(input.geoTargeting!.countries.length || continentCountries.length ? { countries: Array.from(new Set([...input.geoTargeting!.countries, ...continentCountries])) } : {}),
         ...(countryGroups.length ? { country_groups: countryGroups } : {}),
         ...(input.geoTargeting!.regions?.length ? { regions: input.geoTargeting!.regions.map((r) => ({ key: r.key })) } : {}),
         ...(input.geoTargeting!.cities?.length ? { cities: input.geoTargeting!.cities.map((c) => ({ key: c.key, radius: c.radius ?? 25, distance_unit: c.distance_unit ?? "mile" })) } : {}),

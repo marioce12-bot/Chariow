@@ -1,13 +1,19 @@
-export const META_COUNTRY_GROUPS = ["africa", "europe"] as const;
+import { isExpandedContinent } from "@/lib/geo/continents";
+
+/** Zones proposées : Afrique/Europe (groupes natifs Meta) + continents développés en pays. */
+export const META_COUNTRY_GROUPS = ["africa", "europe", "asia", "america", "oceania"] as const;
 export type MetaCountryGroup = (typeof META_COUNTRY_GROUPS)[number];
 
 export function isMetaCountryGroup(value: unknown): value is MetaCountryGroup {
-  return value === "africa" || value === "europe";
+  return value === "africa" || value === "europe" || isExpandedContinent(value);
 }
 
 export function metaCountryGroupLabel(group: string, locale: string): string | null {
   if (group === "africa") return locale === "en" ? "Africa" : "Afrique";
   if (group === "europe") return "Europe";
+  if (group === "asia") return locale === "en" ? "Asia" : "Asie";
+  if (group === "america") return locale === "en" ? "Americas" : "Amérique";
+  if (group === "oceania") return locale === "en" ? "Oceania" : "Océanie";
   return null;
 }
 
