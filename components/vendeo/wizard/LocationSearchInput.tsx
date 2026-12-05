@@ -37,6 +37,9 @@ const TYPE_ICON: Record<Suggestion["type"], typeof Globe2> = {
 const COUNTRY_GROUP_SEARCH_TERMS = {
   africa: ["afrique", "africa"],
   europe: ["europe"],
+  asia: ["asie", "asia"],
+  america: ["amerique", "america", "americas"],
+  oceania: ["oceanie", "oceania"],
 } as const;
 
 /**
