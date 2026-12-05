@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, Search, Globe2, MapPin, Building2, Plus } from "lucide-react";
-import { searchCountries, WORLD_COUNTRIES } from "@/lib/geo/countries";
+import { X, Search, Globe2, MapPin, Building2 } from "lucide-react";
+import { searchCountries } from "@/lib/geo/countries";
 import { metaCountryGroupLabel } from "@/lib/ad-campaigns/geo";
 import type { GeoLocation } from "./types";
 import { useI18n } from "@/lib/i18n/i18n";
@@ -26,8 +26,6 @@ interface Suggestion {
   countryCode?: string;
   countryCodes?: string[];
 }
-
-const QUICK_COUNTRY_CODES = ["BJ", "TG", "CI", "SN", "CM", "NG", "GH", "FR"];
 
 const TYPE_ICON: Record<Suggestion["type"], typeof Globe2> = {
   country: Globe2,
@@ -184,22 +182,7 @@ export function LocationSearchInput({ value, onChange, metaAccountId, platform, 
       {value.length === 0 ? (
         <div className="mt-2.5 rounded-lg border border-dashed border-[#6366F1] bg-[#EEF2FF]/60 p-3" role="status">
           <p className="text-sm font-semibold text-[#3730A3]">{en ? "No country selected yet" : "Aucun pays sélectionné pour l’instant"}</p>
-          <p className="mt-0.5 text-xs text-[#4F46E5]">{en ? "Type a country name above, then click it in the list to add it. Or tap one below:" : "Tape le nom d’un pays ci-dessus, puis clique dessus dans la liste pour l’ajouter. Ou touche un pays ci-dessous :"}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {QUICK_COUNTRY_CODES.map((code) => {
-              const label = WORLD_COUNTRIES.find((c) => c.code === code)?.label ?? code;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => addLocation({ key: code, name: label, type: "country", countryCode: code })}
-                  className="flex items-center gap-1 rounded-full border border-[#C7D2FE] bg-white px-3 py-1 text-xs font-medium text-[#3730A3] hover:border-[#6366F1] hover:bg-[#EEF2FF]"
-                >
-                  <Plus className="h-3 w-3" /> {label}
-                </button>
-              );
-            })}
-          </div>
+          <p className="mt-0.5 text-xs text-[#4F46E5]">{en ? "Type a country name above, then click it in the list to add it." : "Tape le nom d’un pays ci-dessus, puis clique dessus dans la liste pour l’ajouter."}</p>
         </div>
       ) : (
         <p className="mt-2 text-[11px] text-gray-400">{en ? "Click the search results to add more places. Tap ✕ on a tag to remove it." : "Clique sur les résultats de recherche pour ajouter d’autres lieux. Touche ✕ sur une puce pour la retirer."}</p>
