@@ -28,10 +28,8 @@ async function buildResponse(json: any, resourceType: "image" | "video", fallbac
   const base = { public_id: json.public_id, resource_type: resourceType, original_filename: json.original_filename ?? fallbackName, width, height };
 
   if (resourceType === "video") {
-    if (width > 0 && width < META_MIN_WIDTH) {
-      return NextResponse.json({ error: `Vidéo trop petite (${width} px de large) : Meta exige au moins ${META_MIN_WIDTH} px. Choisis une vidéo plus grande.` }, { status: 422 });
-    }
-    return NextResponse.json({ secure_url: original, original_url: original, ...base, adjustment: null, low_quality: false });
+    // Meta accepte les petites vidéos : on ne bloque plus l'upload, on signale seulement la qualité réduite.
+    return NextResponse.json({ secure_url: original, original_url: original, ...base, adjustment: null, low_quality: width > 0 && width < META_MIN_WIDTH });
   }
 
   if (width > 0 && width < MIN_SOURCE_WIDTH) {
