@@ -308,9 +308,9 @@ export function LaunchAdWizard({ storeId, onClose, onLaunched, initialProduct, e
           {step === 4 && <Step4Budget state={state} patch={patch} onNext={next} onBack={back} launchesDirectly={directLaunch} />}
           {step === 5 && state.campaignId && (
             <div className="space-y-4">
-              {directLaunch
-                ? <div className="rounded-xl bg-[#ECFDF5] p-4 text-sm text-[#065F46]"><strong className="block">{en ? "Sending your campaign" : "Envoi de ta campagne"}</strong><span>{en ? "Your campaign is being sent to the ad platform now." : "Ta campagne est envoyée à la plateforme publicitaire maintenant."}</span></div>
-                : <div className="rounded-xl bg-[#ECFDF5] p-4 text-sm text-[#065F46]"><strong className="block">{en ? "Campaign preview" : "Aperçu de la campagne"}</strong><span>{en ? "Review the content below before opening it in Ads. Nothing is launched yet." : "Vérifie le contenu ci-dessous avant de l'ouvrir dans Pub. Rien n'est encore lancé."}</span></div>}
+              {/* Lancement direct : on n’affiche que le spinner d’envoi (Step5Payment), aucun aperçu. */}
+              {!directLaunch && (<>
+              <div className="rounded-xl bg-[#ECFDF5] p-4 text-sm text-[#065F46]"><strong className="block">{en ? "Campaign preview" : "Aperçu de la campagne"}</strong><span>{en ? "Review the content below before opening it in Ads. Nothing is launched yet." : "Vérifie le contenu ci-dessous avant de l'ouvrir dans Pub. Rien n'est encore lancé."}</span></div>
               {state.platform !== "meta" && <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
                 {state.mediaUrl ? <img src={state.mediaUrl} alt={state.product?.name ?? "Campaign creative"} className="max-h-64 w-full object-cover" /> : <div className="flex h-32 items-center justify-center bg-gray-50 text-sm text-gray-400">{en ? "No image" : "Aucune image"}</div>}
                 <div className="space-y-2 p-4">
@@ -354,6 +354,7 @@ export function LaunchAdWizard({ storeId, onClose, onLaunched, initialProduct, e
                   })()}
                 </div>
               )}
+              </>)}
               {directLaunch ? <div className="space-y-3 rounded-2xl border border-[#DDE4F2] bg-[#F9FAFF] p-4">
                 <Step5Payment state={state} autoLaunch onLaunched={(campaignId) => onLaunched?.(campaignId)} launchLabel={en ? "Launch now" : "Lancer maintenant"} />
               </div> : null}
