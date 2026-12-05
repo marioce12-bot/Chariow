@@ -132,8 +132,6 @@ export interface EditableCampaign {
   geographyRecommendationUnavailable?: boolean;
 }
 
-const DEFAULT_LOCATION: GeoLocation = { key: "BJ", name: "Bénin", type: "country", countryCode: "BJ" };
-
 export const DEFAULT_WIZARD_STATE: WizardState = {
   storeId: null,
   product: null,
@@ -151,8 +149,8 @@ export const DEFAULT_WIZARD_STATE: WizardState = {
   callToAction: DEFAULT_META_CTA,
   advantageCreative: true,
   advantageAudience: false, // désactivé : on garde exactement l'âge et les lieux choisis
-  locations: [DEFAULT_LOCATION],
-  countries: ["BJ"],
+  locations: [], // aucun pays prérempli : l’utilisateur choisit lui-même
+  countries: [],
   minAge: 18,
   maxAge: 45,
   metaGender: null,
@@ -196,7 +194,7 @@ export const COUNTRY_OPTIONS = WORLD_COUNTRIES.map((c) => ({ code: c.code, label
  *  ne pas avoir de codes individuels : le groupe est alors stocké séparément. */
 export function deriveCountries(locations: GeoLocation[]): string[] {
   const codes = Array.from(new Set(locations.flatMap((location) => location.type === "country_group" ? location.countryCodes ?? [] : [location.countryCode]).filter(Boolean)));
-  return codes.length ? codes : locations.some((location) => location.type === "country_group") ? [] : ["BJ"];
+  return codes.length ? codes : [];
 }
 
 /** Construit le payload de ciblage géographique détaillé (pays/groupes/régions/villes)

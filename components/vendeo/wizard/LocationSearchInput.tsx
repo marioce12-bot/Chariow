@@ -133,9 +133,7 @@ export function LocationSearchInput({ value, onChange, metaAccountId, platform, 
 
   const removeLocation = (key: string) => {
     const next = value.filter((l) => l.key !== key);
-    // Toujours garder au moins un pays ciblé (comme avant : plus aucune audience
-    // sélectionnée n'aurait aucun sens pour Meta/TikTok).
-    onChange(next.length ? next : [{ key: "BJ", name: "Bénin", type: "country", countryCode: "BJ" }]);
+    onChange(next);
   };
 
   return (
