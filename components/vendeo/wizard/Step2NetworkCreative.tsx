@@ -28,7 +28,7 @@ interface StepProps {
 
 type FieldId = "adSetName" | "account" | "adName" | "media" | "content" | "identity";
 
-type MetaAccountOption = { id: string; name: string | null; currency: string };
+type MetaAccountOption = { id: string; name: string | null; currency: string; is_active?: boolean | null };
 type MetaPageOption = { id: string; name: string };
 type TikTokAccountOption = { id: string; name: string | null };
 type PinterestAccountOption = { id: string; name: string | null };
@@ -108,9 +108,12 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
     fetch("/api/integrations/meta/accounts")
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(en ? "Unable to load your Meta Ads accounts" : "Impossible de charger tes comptes Meta Ads"))))
       .then((data) => {
-        const accounts: MetaAccountOption[] = data.accounts ?? [];
+        // Seuls les comptes encore connectés sont proposables : un compte déconnecté
+        // (is_active = false) renverrait « Aucun compte Meta connecté » à l'étape suivante.
+        const accounts: MetaAccountOption[] = ((data.accounts ?? []) as MetaAccountOption[]).filter((account) => account.is_active !== false);
         setMetaAccounts(accounts);
-        if (accounts.length === 1 && !state.metaAdAccountId) patch({ metaAdAccountId: accounts[0].id });
+        if (state.metaAdAccountId && !accounts.some((account) => account.id === state.metaAdAccountId)) patch({ metaAdAccountId: accounts.length === 1 ? accounts[0].id : undefined, metaPageId: undefined });
+        else if (accounts.length === 1 && !state.metaAdAccountId) patch({ metaAdAccountId: accounts[0].id });
         if (accounts.length === 0) setMetaAccountsError(en ? "No Meta Ads account connected. Connect one from Settings before launching an ad." : "Aucun compte Meta Ads connecté. Connecte-en un depuis Paramètres avant de lancer une pub.");
       })
       .catch((err) => setMetaAccountsError(err instanceof Error ? err.message : en ? "Unable to load your Meta Ads accounts" : "Impossible de charger tes comptes Meta Ads"))
