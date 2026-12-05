@@ -27,9 +27,8 @@ type Draft = {
   serverPackId?: string; launchRequested?: boolean; dsaBeneficiary: string; dsaPayor: string;
   campaignIds?: Record<string, string>; launched?: Record<string, boolean>; started?: boolean;
 };
-const defaultLocation: GeoLocation = { key: "BJ", name: "Bénin", type: "country", countryCode: "BJ" };
 const DEFAULT: Draft = {
-  storeId: "", productId: "", objective: "sales", locations: [defaultLocation],
+  storeId: "", productId: "", objective: "sales", locations: [],
   minAge: 18, maxAge: 45, gender: null, interests: [], advantageAudience: false,
   dailyBudget: 5, durationDays: 5, angles: [], selected: [], variants: {}, step: 1, dsaBeneficiary: "", dsaPayor: "",
 };
