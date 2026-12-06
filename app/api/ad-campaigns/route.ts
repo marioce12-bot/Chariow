@@ -1,3 +1,4 @@
+import { attachCampaignPerformance } from "@/lib/ad-campaigns/performance";
 import { NextResponse } from "next/server";
 import { MIN_META_AD_AGE, MIN_AGE_ERROR_FR } from "@/lib/ad-campaigns/age";
 import { requireUser } from "@/lib/auth";
@@ -166,7 +167,7 @@ export async function GET(request: Request) {
   const campaigns = (data ?? []).filter((campaign) => !["archived", "deleted"].includes(
     getMetaCampaignLifecycle(campaign.status, campaign.external_error) ?? "",
   ));
-  return NextResponse.json({ campaigns }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ campaigns: await attachCampaignPerformance(supabase, user.id, campaigns) }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function DELETE(request: Request) {
