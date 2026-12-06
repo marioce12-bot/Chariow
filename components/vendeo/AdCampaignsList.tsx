@@ -17,6 +17,8 @@ import { getMetaCampaignLifecycle, getMetaPausedReason, isMetaPausedReason } fro
 import { useNavigationCache, useNavigationData } from "@/components/dashboard/NavigationDataCache";
 import { CampaignMedia } from "./CampaignMedia";
 import { formatGeoTargetingSummary } from "@/lib/ad-campaigns/geo";
+import { formatAdMoney } from "./types";
+import type { CampaignPerformance } from "@/lib/ad-campaigns/performance";
 
 type AdCampaign = {
   id: string;
@@ -54,6 +56,7 @@ type AdCampaign = {
   max_age?: number | null;
   media_url?: string | null;
   carousel_urls?: string[] | null;
+  performance?: CampaignPerformance;
   autopilot_enabled?: boolean | null;
   autopilot_paused_at?: string | null;
   autopilot_pause_reason?: string | null;
@@ -546,6 +549,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
                   <span className="hint-line">
                     {c.platform === "meta" ? "Meta" : c.platform === "pinterest" ? "Pinterest" : "TikTok"}{c.objective === "sales" && c.effective_objective === "traffic" ? ` · ${t("adsExtra.traffic_without_pixel")}` : ""} · {Number(c.daily_budget).toLocaleString(locale)} $/{locale === "en" ? "day" : "j"} · {c.is_continuous ? (locale === "en" ? "continuous" : "continue") : `${c.duration_days} ${locale === "en" ? "days" : "j"}`}{c.start_at && new Date(c.start_at).getTime() > Date.now() ? ` · ${locale === "en" ? "starts" : "début"} ${new Date(c.start_at).toLocaleString(locale === "en" ? "en-GB" : "fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""}
                   </span>
+                  {c.performance ? <span className="hint-line" style={{ fontWeight: 600, color: "#3730A3" }}>{en ? "Spent" : "Dépensé"} : {formatAdMoney(c.performance.spend, c.performance.currency)}</span> : null}
                   {/* /launch garde le statut "paid" (jamais "error") apres un refus Meta/TikTok,
                       donc le motif doit aussi s'afficher sur "paid". "rejected" est le refus
                       survenu après diffusion (retour async de mapMetaEffectiveStatus) : même
@@ -704,6 +708,17 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
             <div className="card-head campaign-modal-head ad-campaign-detail-header"><div><span className="eyebrow">{t("campaigns.detail")}</span><h2 id="campaign-detail-title">{selected.title || selected.product_name || selected.product_id}</h2></div><button type="button" className="compact-icon-button" onClick={closeDetail} aria-label={t("campaigns.close")}><X size={16} /></button></div>
             <div className="ad-campaign-detail-content">
             {selected.media_url ? <CampaignMedia src={selected.media_url} alt={t("campaigns.preview")} unavailableLabel={locale === "en" ? "Preview unavailable" : "Aperçu indisponible"} controls onUnavailable={() => recoverMedia(selected)} style={{ width: "100%", maxHeight: 260, borderRadius: 10, marginBottom: 14 }} /> : null}
+            {selected.performance ? (
+              <div className="ad-campaign-spend" style={{ marginTop: 14, padding: 14, borderRadius: 12, background: "#EEF2FF", border: "1px solid #C7D2FE" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 12 }}>
+                  <div><div className="hint-line">{en ? "Amount spent" : "Montant dépensé"}</div><strong style={{ fontSize: 20, color: "#3730A3" }}>{formatAdMoney(selected.performance.spend, selected.performance.currency)}</strong></div>
+                  <div><div className="hint-line">Impressions</div><strong>{selected.performance.impressions.toLocaleString(en ? "en-US" : "fr-FR")}</strong></div>
+                  <div><div className="hint-line">{en ? "Clicks" : "Clics"}</div><strong>{selected.performance.clicks.toLocaleString(en ? "en-US" : "fr-FR")}</strong></div>
+                  <div><div className="hint-line">{en ? "Cost per click" : "Coût par clic"}</div><strong>{selected.performance.clicks > 0 ? formatAdMoney(selected.performance.spend / selected.performance.clicks, selected.performance.currency) : "—"}</strong></div>
+                </div>
+                {selected.performance.updated_at ? <p className="hint-line" style={{ margin: "10px 0 0" }}>{en ? "Synced from Meta" : "Synchronisé depuis Meta"} · {new Date(selected.performance.updated_at).toLocaleString(en ? "en-US" : "fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</p> : null}
+              </div>
+            ) : null}
             {editing ? <EditCampaignForm campaign={selected} saving={saving} onCancel={() => setEditing(false)} onSave={async (updates) => { setSaving(true); const response = await fetch(`/api/ad-campaigns/${selected.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updates) }); const result = await response.json().catch(() => null); setSaving(false); if (!response.ok) return; navigationCache.invalidate(); setSelected((current) => current ? { ...current, ...updates, external_error: current.external_error } : current); setEditing(false); void load(); }} /> : <div style={{ display: "grid", gap: 8, fontSize: 13 }}><div><strong>{t("campaigns.text")}</strong> {selected.ad_text || "Non renseigné"}</div><div><strong>{t("campaigns.network")}</strong> {selected.platform === "meta" ? "Facebook / Instagram" : selected.platform === "pinterest" ? "Pinterest" : "TikTok"}</div><div><strong>{t("campaigns.objective")}</strong> {selected.objective}</div><div><strong>{t("campaigns.audience")}</strong> {formatGeoTargetingSummary(selected.geo_targeting?.country_groups, selected.countries, locale)} · {selected.min_age || 18}-{selected.max_age || 65} {" "}{t("finalExtra.text68")}</div><div><strong>{t("campaigns.budget")}</strong> {Number(selected.daily_budget).toLocaleString("fr-FR")} {" "}{t("finalExtra.text69")}{" "}{selected.is_continuous ? (locale === "en" ? "· continuous delivery" : "· diffusion continue") : <>{selected.duration_days} {" "}{t("sweep1.text330")}</>}{selected.start_at && new Date(selected.start_at).getTime() > Date.now() ? <> · {locale === "en" ? "starts" : "début"} {new Date(selected.start_at).toLocaleString(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "short", timeStyle: "short" })}</> : null}</div>{selected.destination_url ? <div><strong>{t("campaigns.link")}</strong> {selected.destination_url}</div> : null}</div>}
             {selected.external_error ? (
               <div style={{ marginTop: 14, padding: 12, borderRadius: 10, background: isMetaPausedReason(selected.external_error) ? "#FFFBEB" : "#FEE2E2", color: isMetaPausedReason(selected.external_error) ? "#92400E" : "#991B1B", fontSize: 13 }}>
