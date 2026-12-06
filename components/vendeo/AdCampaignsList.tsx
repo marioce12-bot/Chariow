@@ -573,7 +573,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
                     <CopyPlus size={14} /> <span>{t("adsExtra.duplicate")}</span>
                   </button>
                   {canResume ? (
-                    <button type="button" className="btn btn-dark" onClick={(event) => { event.stopPropagation(); setResuming(c); }}>
+                    <button type="button" className="btn btn-dark" disabled={metaActionBusy === c.id} onClick={(event) => { event.stopPropagation(); if (getMetaControlAction(c) === "activate") { metaActionTriggerRef.current = event.currentTarget; void runMetaAction(c, "activate"); } else setResuming(c); }}>
                       <PlayCircle size={14} /> {c.status === "paused" || c.status === "autopilot_paused" ? t("adsExtra.resume") : t("campaigns.launch")}
                     </button>
                    ) : null}
@@ -716,7 +716,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
             ) : null}
             {metaActionError ? <div role="alert" style={{ marginTop: 14, padding: 12, borderRadius: 10, background: "#FEE2E2", color: "#991B1B", fontSize: 13 }}>{metaActionError}</div> : null}
             {deleteError ? <div role="alert" style={{ marginTop: 14, padding: 12, borderRadius: 10, background: "#FEE2E2", color: "#991B1B", fontSize: 13 }}>{deleteError}</div> : null}
-            {selectedMetaAction ? (
+            {selectedMetaAction === "pause" ? (
               <div className="ad-campaign-modal-actions">
                 <button type="button" className="btn btn-ghost" disabled={metaActionBusy === selected.id} onClick={(event) => { metaActionTriggerRef.current = event.currentTarget; void runMetaAction(selected, selectedMetaAction); }}>
                   {selectedMetaAction === "pause" ? <PauseCircle size={15} /> : <PlayCircle size={15} />}
@@ -729,7 +729,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
             <div className="ad-campaign-modal-actions">
               {!getMetaCampaignLifecycle(selected.status, selected.external_error) && !["review", "preparing", "unknown", "active"].includes(selected.status) ? <button type="button" className="btn btn-ghost" onClick={() => { setEditing(false); setCorrectionFromDetail(true); setCorrecting(selected); closeDetail(); }}>{t("ads.correction.edit")}</button> : null}
               <button type="button" className="btn btn-ghost ad-campaign-duplicate" title={t("adsExtra.duplicate")} aria-label={t("adsExtra.duplicate")} onClick={() => { setEditing(false); setDuplicating(selected); closeDetail(); }}><CopyPlus size={14} /><span>{t("adsExtra.duplicate")}</span></button>
-              {!getMetaCampaignLifecycle(selected.status, selected.external_error) && (selected.status === "draft" || selected.status === "paid" || selected.status === "paused" || selected.status === "autopilot_paused") ? <button type="button" className="btn btn-dark" style={{ flex: 1 }} onClick={() => { closeDetail(); setResuming(selected); }}>{selected.status === "draft" ? t("ads.launchButton") : t("adsExtra.resume")}</button> : null}
+              {!getMetaCampaignLifecycle(selected.status, selected.external_error) && (selected.status === "draft" || selected.status === "paid" || selected.status === "paused" || selected.status === "autopilot_paused") ? <button type="button" className="btn btn-dark" style={{ flex: 1 }} disabled={metaActionBusy === selected.id} onClick={(event) => { if (selectedMetaAction === "activate") { metaActionTriggerRef.current = event.currentTarget; void runMetaAction(selected, "activate"); return; } closeDetail(); setResuming(selected); }}>{selected.status === "draft" ? t("ads.launchButton") : t("adsExtra.resume")}</button> : null}
               {!getMetaCampaignLifecycle(selected.status, selected.external_error) ? <button type="button" className="btn btn-danger-ghost" disabled={deleting} onClick={() => void deleteSelectedCampaign()}>{deleting ? t("adsExtra.actionInProgress") : t("ads.correction.deleteCampaign")}</button> : null}
             </div>
             </div>
