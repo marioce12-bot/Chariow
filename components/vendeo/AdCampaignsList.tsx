@@ -714,7 +714,8 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
                   <div><div className="hint-line">{en ? "Amount spent" : "Montant dépensé"}</div><strong style={{ fontSize: 20, color: "#3730A3" }}>{formatAdMoney(selected.performance.spend, selected.performance.currency)}</strong></div>
                   <div><div className="hint-line">Impressions</div><strong>{selected.performance.impressions.toLocaleString(en ? "en-US" : "fr-FR")}</strong></div>
                   <div><div className="hint-line">{en ? "Clicks" : "Clics"}</div><strong>{selected.performance.clicks.toLocaleString(en ? "en-US" : "fr-FR")}</strong></div>
-                  <div><div className="hint-line">{en ? "Cost per click" : "Coût par clic"}</div><strong>{selected.performance.clicks > 0 ? formatAdMoney(selected.performance.spend / selected.performance.clicks, selected.performance.currency) : "—"}</strong></div>
+                  <div><div className="hint-line">{en ? "Website purchases" : "Achats sur site web"}</div><strong>{selected.performance.purchases.toLocaleString(en ? "en-US" : "fr-FR")}</strong></div>
+                  <div><div className="hint-line">{en ? "Cost per website purchase" : "Coût par achat sur site web"}</div><strong>{selected.performance.purchases > 0 ? formatAdMoney(selected.performance.spend / selected.performance.purchases, selected.performance.currency) : "—"}</strong></div>
                 </div>
                 {selected.performance.updated_at ? <p className="hint-line" style={{ margin: "10px 0 0" }}>{en ? "Synced from Meta" : "Synchronisé depuis Meta"} · {new Date(selected.performance.updated_at).toLocaleString(en ? "en-US" : "fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</p> : null}
               </div>

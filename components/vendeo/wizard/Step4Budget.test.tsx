@@ -68,7 +68,7 @@ describe("Step4Budget scheduling", () => {
 
   it("disables the duration field in continuous mode", async () => {
     await renderStep({ continuous: true });
-    const duration = container.querySelector<HTMLInputElement>('input[type="number"][max="90"]');
+    const duration = container.querySelector<HTMLInputElement>('input[data-field="duration"]');
     expect(duration?.disabled).toBe(true);
   });
 
@@ -88,7 +88,7 @@ describe("Step4Budget scheduling", () => {
     await renderStep({ platform: "tiktok", continuous: true, startMode: "scheduled" });
     expect(container.textContent).not.toContain("Diffusion continue");
     expect(container.textContent).not.toContain("Lancer maintenant");
-    const duration = container.querySelector<HTMLInputElement>('input[type="number"][max="90"]');
+    const duration = container.querySelector<HTMLInputElement>('input[data-field="duration"]');
     expect(duration?.disabled).toBe(false);
   });
 });

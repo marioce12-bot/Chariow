@@ -4,10 +4,10 @@ import { attachCampaignPerformance, sumInsightRows } from "@/lib/ad-campaigns/pe
 describe("sumInsightRows", () => {
   it("adds daily rows and keeps the latest sync time", () => {
     const total = sumInsightRows([
-      { spend: "1.10", impressions: 100, clicks: 3, updated_at: "2026-12-05T10:00:00Z" },
-      { spend: 2.295, impressions: "50", clicks: null, updated_at: "2026-12-06T09:00:00Z" },
+      { spend: "1.10", impressions: 100, clicks: 3, conversions: 1, updated_at: "2026-12-05T10:00:00Z" },
+      { spend: 2.295, impressions: "50", clicks: null, conversions: "2", updated_at: "2026-12-06T09:00:00Z" },
     ], "USD");
-    expect(total).toEqual({ spend: 3.4, impressions: 150, clicks: 3, currency: "USD", updated_at: "2026-12-06T09:00:00Z" });
+    expect(total).toEqual({ spend: 3.4, impressions: 150, clicks: 3, purchases: 3, currency: "USD", updated_at: "2026-12-06T09:00:00Z" });
   });
   it("returns zeros when there is no data", () => {
     expect(sumInsightRows([], "XOF").spend).toBe(0);
