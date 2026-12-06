@@ -22,6 +22,35 @@ interface StepProps {
  * impression probable. Elle enregistre la campagne réelle ; lors d'une création,
  * l'étape suivante l'envoie directement à la plateforme (voir Step5Payment, autoLaunch).
  */
+/**
+ * Champ numérique sans « 0 » parasite : on garde le texte saisi et on retire les zéros de tête
+ * (un champ vidé puis retapé donnait « 010 »). Le nombre n'est remonté que s'il est valide.
+ */
+function NumberField({ value, onValue, decimal, ...rest }: { value: number; onValue: (value: number) => void; decimal?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "inputMode">) {
+  const [text, setText] = useState(Number.isFinite(value) && value > 0 ? String(value) : "");
+  const [lastValue, setLastValue] = useState(value);
+  if (value !== lastValue) {
+    setLastValue(value);
+    if (Number(text) !== value) setText(Number.isFinite(value) && value > 0 ? String(value) : "");
+  }
+  return (
+    <input
+      {...rest}
+      type="text"
+      inputMode={decimal ? "decimal" : "numeric"}
+      value={text}
+      onChange={(event) => {
+        let next = event.target.value.replace(",", ".").replace(decimal ? /[^0-9.]/g : /[^0-9]/g, "");
+        if (decimal) { const [head, ...tail] = next.split("."); next = tail.length ? `${head}.${tail.join("")}` : head; }
+        next = next.replace(/^0+(?=\d)/, "");
+        setText(next);
+        const parsed = next === "" || next === "." ? 0 : Number(next);
+        if (Number.isFinite(parsed)) { setLastValue(parsed); onValue(parsed); }
+      }}
+    />
+  );
+}
+
 export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = false }: StepProps) {
   const { locale } = useI18n();
   const en = locale === "en";
@@ -175,12 +204,11 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
         <label className="mb-1.5 block text-sm font-semibold text-gray-700">
           {en ? "Daily budget ($)" : "Budget quotidien ($)"}
         </label>
-        <input
-          type="number"
-          min={1}
-          step={0.5}
+        <NumberField
+          decimal
           value={state.dailyBudget}
-          onChange={(e) => updateDailyBudget(Number(e.target.value))}
+          onValue={updateDailyBudget}
+          placeholder="5"
           className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400"
         />
       </div>
@@ -220,13 +248,11 @@ export function Step4Budget({ state, patch, onNext, onBack, launchesDirectly = f
         <label className="mb-1.5 block text-sm font-semibold text-gray-700">
           {en ? "Duration (days)" : "Durée (jours)"}
         </label>
-        <input
-          type="number"
-          min={1}
-          max={90}
-          value={continuous ? "" : state.durationDays}
+        <NumberField
+          data-field="duration"
+          value={continuous ? 0 : state.durationDays}
           placeholder={continuous ? (en ? "No end date" : "Sans fin") : undefined}
-          onChange={(e) => updateDurationDays(Number(e.target.value))}
+          onValue={updateDurationDays}
           disabled={continuous}
           className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
         />
