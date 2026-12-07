@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireUser, provider, pageToken, createCampaign, createAdSet, createCreative, createCarousel, createVideo, prepareVideo, createAd, publishAd, funding, fundingIssue, prepareImage } = vi.hoisted(() => ({
-  requireUser: vi.fn(), provider: vi.fn(), pageToken: vi.fn(), createCampaign: vi.fn(), createAdSet: vi.fn(), createCreative: vi.fn(), createCarousel: vi.fn(), createVideo: vi.fn(), prepareVideo: vi.fn(), createAd: vi.fn(), publishAd: vi.fn(), funding: vi.fn(), fundingIssue: vi.fn(), prepareImage: vi.fn(),
+const { requireUser, provider, pageToken, createCampaign, createAdSet, createCreative, createCarousel, createVideo, prepareVideo, createAd, publishAd, funding, fundingIssue, prepareImage, deleteCampaign } = vi.hoisted(() => ({
+  requireUser: vi.fn(), deleteCampaign: vi.fn(), provider: vi.fn(), pageToken: vi.fn(), createCampaign: vi.fn(), createAdSet: vi.fn(), createCreative: vi.fn(), createCarousel: vi.fn(), createVideo: vi.fn(), prepareVideo: vi.fn(), createAd: vi.fn(), publishAd: vi.fn(), funding: vi.fn(), fundingIssue: vi.fn(), prepareImage: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({ requireUser }));
 vi.mock("@/lib/crypto", () => ({ decryptSecret: () => "account-access-token" }));
@@ -9,7 +9,7 @@ vi.mock("@/lib/meta/campaigns", () => ({
   activateMetaCampaign: provider, createMetaAd: createAd, createMetaAdSet: createAdSet,
   createMetaCampaign: createCampaign, createMetaCarouselCreative: createCarousel,
   createMetaCreative: createCreative, publishMetaAdWithAdvantage: publishAd,
-  updateMetaAdCreative: provider,
+  updateMetaAdCreative: provider, deleteMetaCampaign: deleteCampaign,
 }));
 vi.mock("@/lib/meta/api", () => ({ fetchMetaPageAccessToken: pageToken, getMetaAccountFunding: funding, describeMetaFundingIssue: fundingIssue }));
 vi.mock("@/lib/meta/ad-image", () => ({ prepareMetaCreativeImage: prepareImage }));
@@ -101,6 +101,35 @@ function setupDraft(overrides: Record<string, unknown> = {}) {
   publishAd.mockResolvedValue({ id: "ad-1" });
   prepareImage.mockResolvedValue({ imageHash: "image-hash" });
 }
+
+describe("Meta launch cleanup after a refusal (mock providers only)", () => {
+  it("deletes the Meta campaign created during this launch when the ad set is refused", async () => {
+    setupDraft();
+    createAdSet.mockRejectedValue(new Error("Invalid parameter — Impossible de publier cet ensemble de publicités (subcode 3858196)"));
+    deleteCampaign.mockResolvedValue(undefined);
+    const response = await POST(request(), context());
+    expect(response.status).toBe(502);
+    expect(deleteCampaign).toHaveBeenCalledWith({ campaignId: "meta-campaign-1", accessToken: "account-access-token" });
+    expect((await response.json()).error).toContain("3858196");
+  });
+
+  it("still reports the original refusal when the cleanup itself fails", async () => {
+    setupDraft();
+    createAdSet.mockRejectedValue(new Error("Invalid parameter"));
+    deleteCampaign.mockRejectedValue(new Error("cleanup failed"));
+    const response = await POST(request(), context());
+    expect(response.status).toBe(502);
+    expect((await response.json()).error).toContain("Invalid parameter");
+  });
+
+  it("does not try to delete anything when the campaign itself could not be created", async () => {
+    setupDraft();
+    createCampaign.mockRejectedValue(new Error("Invalid parameter"));
+    const response = await POST(request(), context());
+    expect(response.status).toBe(502);
+    expect(deleteCampaign).not.toHaveBeenCalled();
+  });
+});
 
 describe("Meta launch without Page-token dependency (mock providers only)", () => {
   it("blocks a Sales campaign without a pixel before any provider call until Traffic is explicitly confirmed", async () => {
