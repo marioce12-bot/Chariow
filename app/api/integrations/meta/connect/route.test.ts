@@ -21,7 +21,7 @@ describe("Meta OAuth scopes", () => {
     const response = await GET(new Request("https://preview.example/api/integrations/meta/connect"));
     expect(response.status).toBe(307);
     const url = new URL(response.headers.get("location")!);
-    expect(url.origin + url.pathname).toBe("https://www.facebook.com/v23.0/dialog/oauth");
+    expect(url.origin + url.pathname).toBe("https://web.facebook.com/v23.0/dialog/oauth");
     expect(url.searchParams.get("scope")!.split(",")).toEqual([
       "ads_read", "ads_management", "ads_mcp_management", "business_management", "pages_show_list", "pages_read_engagement",
     ]);

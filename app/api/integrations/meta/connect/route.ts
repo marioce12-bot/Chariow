@@ -16,7 +16,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Impossible de préparer la connexion Meta Ads" }, { status: 500 });
   }
   const version = process.env.META_GRAPH_VERSION ?? "v23.0";
-  const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`);
+  // Sur mobile, l'application Facebook intercepte les liens www.facebook.com / m.facebook.com
+  // (App Links) et ouvre le fil d'actualité au lieu de la fenêtre d'autorisation. Le domaine
+  // web.facebook.com sert la même boîte de dialogue OAuth sans être capté par l'application.
+  // Surchargeable via META_OAUTH_DIALOG_HOST si Meta change de comportement.
+  const dialogHost = process.env.META_OAUTH_DIALOG_HOST?.trim() || "web.facebook.com";
+  const url = new URL(`https://${dialogHost}/${version}/dialog/oauth`);
   url.searchParams.set("client_id", clientId);
   url.searchParams.set("redirect_uri", redirectUri);
   url.searchParams.set("state", state);
