@@ -1,5 +1,6 @@
 "use client";
 
+import { connectLinkProps } from "@/lib/ui/connect-redirect";
 import { localizeSystemMessage } from "@/lib/i18n/system-messages";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ChevronRight, ImagePlus, Loader2, Pencil, Sparkles, X } from "lucide-react";
@@ -383,7 +384,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
               : (en ? "No ad account selected: choose the Meta Ads account that will fund this ad." : "Aucun compte publicitaire indiqué : sélectionne le compte Meta Ads qui financera cette publicité.")}
             {metaAccounts.length === 0 && !loadingMetaAccounts && (
               <a
-                href="/api/integrations/meta/connect"
+                {...connectLinkProps("/api/integrations/meta/connect", en)}
                 className="mt-2 block font-semibold text-[#3730A3] underline underline-offset-2"
               >
                 {en ? "Connect a Meta Ads account" : "Connecter un compte Meta Ads"}
@@ -398,7 +399,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
               : (en ? "No ad account selected: choose the TikTok Ads account that will fund this ad." : "Aucun compte publicitaire indiqué : sélectionne le compte TikTok Ads qui financera cette publicité.")}
             {tiktokAccounts.length === 0 && !loadingTikTokAccounts && (
               <a
-                href="/api/integrations/tiktok/connect"
+                {...connectLinkProps("/api/integrations/tiktok/connect", en)}
                 className="mt-2 block font-semibold text-[#3730A3] underline underline-offset-2"
               >
                 {en ? "Connect a TikTok Ads account" : "Connecter un compte TikTok Ads"}
@@ -411,7 +412,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
             {pinterestAccounts.length === 0 && !loadingPinterestAccounts
               ? pinterestAccountsError ?? (en ? "No Pinterest Ads account connected. Connect one to fund this ad." : "Aucun compte Pinterest Ads connecté. Connecte-en un pour financer cette publicité.")
               : (en ? "No ad account selected: choose the Pinterest Ads account that will fund this ad." : "Aucun compte publicitaire indiqué : sélectionne le compte Pinterest Ads qui financera cette publicité.")}
-            {pinterestAccounts.length === 0 && !loadingPinterestAccounts && <a href="/api/integrations/pinterest/connect" className="mt-2 block font-semibold text-[#3730A3] underline underline-offset-2">{en ? "Connect a Pinterest Ads account" : "Connecter un compte Pinterest Ads"}</a>}
+            {pinterestAccounts.length === 0 && !loadingPinterestAccounts && <a {...connectLinkProps("/api/integrations/pinterest/connect", en)} className="mt-2 block font-semibold text-[#3730A3] underline underline-offset-2">{en ? "Connect a Pinterest Ads account" : "Connecter un compte Pinterest Ads"}</a>}
           </WarningBanner>
         )}
         <div>
@@ -530,7 +531,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
         {accountsError && (
           <div className="mt-2 rounded-lg bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
             <p>{localizeSystemMessage(accountsError, locale)}</p>
-            <a href={connectUrl} className="mt-1 block font-semibold underline underline-offset-2">
+            <a {...connectLinkProps(connectUrl, en)} className="mt-1 block font-semibold underline underline-offset-2">
               {isMeta ? (en ? "Connect a Meta Ads account" : "Connecter un compte Meta Ads") : isTikTok ? (en ? "Connect a TikTok Ads account" : "Connecter un compte TikTok Ads") : (en ? "Connect a Pinterest Ads account" : "Connecter un compte Pinterest Ads")}
             </a>
           </div>
