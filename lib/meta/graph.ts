@@ -26,7 +26,18 @@ export function createMetaGraphError(error: unknown, status: number, fallback: s
   if (code === 190 || (code === 102 && type === "OAuthException")) {
     return new MetaAuthenticationError(message, code);
   }
-  return new Error(message || `${fallback} (${status})`);
+  // Meta répond souvent « Invalid parameter » seul ; la vraie raison est dans error_user_title /
+  // error_user_msg, avec error_subcode et fbtrace_id pour le support. Sans eux le message
+  // enregistré ne permet pas de savoir quel champ est refusé : on les ajoute après le message.
+  const extra: string[] = [];
+  const title = typeof details.error_user_title === "string" ? details.error_user_title : "";
+  const userMsg = typeof details.error_user_msg === "string" ? details.error_user_msg : "";
+  if (title && title !== message) extra.push(title);
+  if (userMsg && userMsg !== title && userMsg !== message) extra.push(userMsg);
+  if (typeof details.error_subcode === "number") extra.push(`(subcode ${details.error_subcode})`);
+  if (typeof details.fbtrace_id === "string") extra.push(`[fbtrace_id: ${details.fbtrace_id}]`);
+  const base = message || `${fallback} (${status})`;
+  return new Error(extra.length ? `${base} — ${extra.join(" — ")}` : base);
 }
 
 export function isMetaAuthenticationError(error: unknown): error is MetaAuthenticationError {
