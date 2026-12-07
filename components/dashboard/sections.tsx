@@ -1,5 +1,6 @@
 "use client";
 
+import { beginConnectRedirect } from "@/lib/ui/connect-redirect";
 import { localizeSystemMessage } from "@/lib/i18n/system-messages";
 import Link from "next/link";
 import Image from "next/image";
@@ -2212,9 +2213,9 @@ export function AdsView({ plan, onGoToAI, onGoToAccounts, onLaunchAd, onCampaign
     return () => { window.removeEventListener("focus", refreshStale); metaRequestToken.current += 1; };
   }, [navigationCache, adsCacheKey, campaignsVersion]);
 
-  const connectMeta = () => { window.location.href = "/api/integrations/meta/connect"; };
-  const connectTiktok = () => { window.location.href = "/api/integrations/tiktok/connect"; };
-  const connectPinterest = () => { window.location.href = "/api/integrations/pinterest/connect"; };
+  const connectMeta = () => { beginConnectRedirect("/api/integrations/meta/connect", en); };
+  const connectTiktok = () => { beginConnectRedirect("/api/integrations/tiktok/connect", en); };
+  const connectPinterest = () => { beginConnectRedirect("/api/integrations/pinterest/connect", en); };
 
 
   async function syncMeta() {
