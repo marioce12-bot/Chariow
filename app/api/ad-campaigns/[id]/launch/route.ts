@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { MIN_META_AD_AGE, MIN_AGE_ERROR_FR } from "@/lib/ad-campaigns/age";
 import { requireUser } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
-import { activateMetaCampaign, createMetaAd, createMetaAdSet, createMetaCampaign, createMetaCarouselCreative, createMetaCreative, publishMetaAdWithAdvantage, updateMetaAdCreative } from "@/lib/meta/campaigns";
+import { activateMetaCampaign, createMetaAd, createMetaAdSet, createMetaCampaign, createMetaCarouselCreative, createMetaCreative, deleteMetaCampaign, publishMetaAdWithAdvantage, updateMetaAdCreative } from "@/lib/meta/campaigns";
 import { getMetaAccountFunding, describeMetaFundingIssue } from "@/lib/meta/api";
 import { prepareMetaCreativeImage } from "@/lib/meta/ad-image";
 import { createMetaVideoCreative, isVideoMediaUrl, prepareMetaCreativeVideo } from "@/lib/meta/ad-video";
@@ -256,6 +256,11 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
   }
 
   await supabase.from("ad_campaigns").update({ meta_ad_account_id: account.id, max_age: effectiveMaxAge, external_error: null }).eq("id", campaign.id).eq("user_id", userId);
+  // Campagne créée chez Meta pendant CE lancement mais pas encore rattachée à la ligne Vendeo :
+  // si l'ad set / la créative / l'annonce est refusé ensuite, on la supprime pour ne pas laisser
+  // une campagne vide et active dans le gestionnaire de pub de l'utilisateur.
+  let createdMetaCampaignId: string | null = null;
+  let launchPersisted = false;
   try {
     const campaignName = campaign.title || campaign.product_name || "Campagne Vendeo";
     // Vidéo : envoyée à Meta et traitée AVANT de créer la campagne, pour ne pas laisser de
@@ -264,6 +269,7 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
     // On crée directement en ACTIVE : le clic sur "Lancer la campagne" soumet
     // immédiatement la campagne à la modération Meta.
     const external = await createMetaCampaign({ accountId: `act_${account.meta_account_id}`, accessToken, name: campaignName, objective: effectiveObjective, dailyBudget: Number(campaign.daily_budget), status: "ACTIVE" });
+    createdMetaCampaignId = external.id;
     const adSet = await createMetaAdSet({
       accountId: `act_${account.meta_account_id}`,
       accessToken,
@@ -293,7 +299,8 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
     const adInput = { accountId: `act_${account.meta_account_id}`, accessToken, name: `${campaignName} - Ad`, adsetId: String(adSet.id), creativeId: String(creative.id) };
     const ad = advantageCreative && !isVideo ? await publishMetaAdWithAdvantage(adInput) : await createMetaAd({ ...adInput, status: "ACTIVE" });
     const { data: updated, error: updateError } = await supabase.from("ad_campaigns").update({ status: "review", meta_ad_account_id: account.id, effective_objective: effectiveObjective, external_campaign_id: external.id, external_adset_id: String(adSet.id), external_creative_id: String(creative.id), external_ad_id: String(ad.id), external_error: null, destination_url: withVendeoCampaignTracking(campaign.destination_url, campaign.id) }).eq("id", campaign.id).eq("user_id", userId).select("id,status,external_campaign_id,external_adset_id,external_creative_id,external_ad_id,effective_objective").single();
-    if (updateError) return NextResponse.json({ error: "Campagne Meta créée mais statut Vendeo non enregistré" }, { status: 502 });
+    if (updateError) { launchPersisted = true; return NextResponse.json({ error: "Campagne Meta créée mais statut Vendeo non enregistré" }, { status: 502 }); }
+    launchPersisted = true;
     await supabase.from("meta_campaigns").upsert({ ad_account_id: account.id, meta_campaign_id: external.id, name: campaign.title || "Campagne Vendeo", status: "ACTIVE", objective: external.objective }, { onConflict: "ad_account_id,meta_campaign_id" });
     return NextResponse.json({
       campaign: updated,
@@ -305,6 +312,13 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
     });
   } catch (error) {
     const message = error instanceof Error ? error.message.slice(0, 500) : "Meta campaign creation failed";
+    if (createdMetaCampaignId && !launchPersisted) {
+      try {
+        await deleteMetaCampaign({ campaignId: createdMetaCampaignId, accessToken });
+      } catch (cleanupError) {
+        console.error("Meta orphan campaign cleanup failed", { campaignId: createdMetaCampaignId, message: cleanupError instanceof Error ? cleanupError.message : "unknown" });
+      }
+    }
     await supabase.from("ad_campaigns").update({ external_error: message }).eq("id", campaign.id).eq("user_id", userId);
     return NextResponse.json({ error: `Meta n’a pas accepté la campagne : ${message}. Réessaie.` }, { status: 502 });
   }
