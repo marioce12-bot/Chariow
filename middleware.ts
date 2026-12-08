@@ -18,6 +18,12 @@ export async function middleware(request: NextRequest) {
       if (type === "recovery" || request.cookies.get("vendeo_pw_reset")?.value === "1") confirmUrl.searchParams.set("next", "/reset-password");
       return NextResponse.redirect(confirmUrl);
     }
+    // Utilisateur déjà connecté (cookie de session Supabase présent) : on l'envoie tout de suite au
+    // tableau de bord, sans rendre la page d'accueil côté serveur ni la faire interroger Supabase.
+    // /dashboard vérifie la session (et renvoie vers /login si elle est invalide).
+    if (request.cookies.getAll().some(({ name }) => name.startsWith("sb-") && name.includes("-auth-token"))) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
     return NextResponse.next();
   }
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
