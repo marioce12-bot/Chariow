@@ -516,17 +516,20 @@ function DashboardWorkspace() {
     document.addEventListener("visibilitychange", refreshStoresOnReturn);
 
     async function loadDashboard() {
-      await refreshStores();
-
-      try {
-        const subscriptionResponse = await fetch("/api/subscription", { cache: "no-store" });
-        const subscriptionResult = subscriptionResponse.ok ? await subscriptionResponse.json() : { subscription: null };
-        if (cancelled) return;
-        setSubscription(subscriptionResult.subscription ?? null);
-        setSubscriptionLoaded(subscriptionResponse.ok);
-      } catch {
-        // Subscription is independent from the store connection gate.
-      }
+      // Boutiques et abonnement sont indépendants : on lance les deux requêtes en même temps
+      // au lieu de les enchaîner (le squelette restait affiché pendant les deux allers-retours).
+      const loadSubscription = async () => {
+        try {
+          const subscriptionResponse = await fetch("/api/subscription", { cache: "no-store" });
+          const subscriptionResult = subscriptionResponse.ok ? await subscriptionResponse.json() : { subscription: null };
+          if (cancelled) return;
+          setSubscription(subscriptionResult.subscription ?? null);
+          setSubscriptionLoaded(subscriptionResponse.ok);
+        } catch {
+          // Subscription is independent from the store connection gate.
+        }
+      };
+      await Promise.all([refreshStores(), loadSubscription()]);
       if (!cancelled) setLoadingData(false);
     }
 

@@ -44,3 +44,30 @@ describe("middleware auth logging", () => {
     error.mockRestore();
   });
 });
+
+describe("middleware home redirect for signed-in visitors", () => {
+  const withCookie = (cookie: string) => new NextRequest("https://vendeo.example/", { headers: { cookie } });
+
+  it("sends a visitor with a Supabase session cookie straight to the dashboard without calling Supabase", async () => {
+    const response = await middleware(withCookie("sb-abcdef-auth-token=base64-xyz"));
+    expect(response.status).toBe(307);
+    expect(new URL(response.headers.get("location")!).pathname).toBe("/dashboard");
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
+  it("also recognises a chunked session cookie", async () => {
+    const response = await middleware(withCookie("sb-abcdef-auth-token.0=part0; sb-abcdef-auth-token.1=part1"));
+    expect(new URL(response.headers.get("location")!).pathname).toBe("/dashboard");
+  });
+
+  it("keeps showing the landing page to visitors without a session cookie", async () => {
+    const response = await middleware(withCookie("vendeo-lang=fr"));
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("still routes e-mail confirmation links to /auth/confirm even when a cookie exists", async () => {
+    const request = new NextRequest("https://vendeo.example/?code=abc", { headers: { cookie: "sb-abcdef-auth-token=x" } });
+    const response = await middleware(request);
+    expect(new URL(response.headers.get("location")!).pathname).toBe("/auth/confirm");
+  });
+});
