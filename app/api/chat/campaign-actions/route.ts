@@ -8,6 +8,9 @@ import { META_GRAPH_BASE_URL } from "@/lib/meta/api";
 import { issueConfirmation, normalizeChanges, platformStatusFromMeta, verifyConfirmation, type CampaignAction } from "@/lib/chat/campaign-actions";
 import { markLinkedVariantPacksDeleted, syncLinkedStandardCampaignStatus } from "@/lib/ad-variant-pack-lifecycle";
 
+// Lectures et écritures Meta enchaînées : on laisse assez de temps à la fonction pour ne pas être coupée en plein envoi.
+export const maxDuration = 60;
+
 const copyFields = ["store_id", "product_id", "product_name", "platform", "objective", "ad_set_name", "ad_name", "ad_text", "destination_url", "media_url", "carousel_urls", "countries", "geo_targeting", "meta_targeting", "min_age", "max_age", "meta_ad_account_id", "tiktok_ad_account_id", "pinterest_ad_account_id", "meta_page_id", "call_to_action", "advantage_creative", "advantage_audience", "daily_budget", "duration_days"] as const;
 const fields = "id,user_id,title,status,external_campaign_id,external_adset_id,external_ad_id,external_creative_id,autopilot_enabled,updated_at,store_id,product_id,product_name,platform,objective,ad_set_name,ad_name,ad_text,destination_url,media_url,carousel_urls,countries,geo_targeting,meta_targeting,min_age,max_age,meta_ad_account_id,tiktok_ad_account_id,pinterest_ad_account_id,meta_page_id,call_to_action,advantage_creative,advantage_audience,daily_budget,duration_days";
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -73,6 +76,15 @@ export async function POST(request: Request) {
     if (!account?.is_active || !account.access_token_encrypted || !account.meta_account_id) return fail("Intégration Meta indisponible", 409);
     try {
       accessToken = decryptSecret(account.access_token_encrypted);
+      // Ensemble et publicité sont lus en même temps que la campagne (au lieu de trois lectures
+      // Meta à la suite) ; leur résultat n'est utilisé qu'après les vérifications sur la campagne.
+      const childReads = (action === "pause" || action === "activate") && campaign.external_adset_id && campaign.external_ad_id
+        ? Promise.all([
+          graphRead(campaign.external_adset_id, accessToken, "id,name,account_id,campaign_id,status,effective_status,daily_budget,lifetime_budget,start_time,end_time"),
+          graphRead(campaign.external_ad_id, accessToken, "id,name,account_id,campaign_id,adset_id,status,effective_status"),
+        ])
+        : null;
+      childReads?.catch(() => {});
       live = await graphRead(campaign.external_campaign_id, accessToken, "id,name,account_id,status,effective_status,daily_budget,lifetime_budget");
       const expectedAccount = String(account.meta_account_id).replace(/^act_/, "");
       if (String(live.account_id) !== expectedAccount) throw new Error("Compte Meta incohérent");
@@ -84,8 +96,7 @@ export async function POST(request: Request) {
       if (["ARCHIVED", "DELETED"].includes(status) && action !== "duplicate") return fail("Cette campagne Meta est archivée ou supprimée; action indisponible.", 409);
       if (action === "pause" || action === "activate") {
         if (!campaign.external_adset_id || !campaign.external_ad_id) return fail("Ensemble et publicité Meta non identifiés; action indisponible.", 409);
-        const adSet = await graphRead(campaign.external_adset_id, accessToken, "id,name,account_id,campaign_id,status,effective_status,daily_budget,lifetime_budget,start_time,end_time");
-        const ad = await graphRead(campaign.external_ad_id, accessToken, "id,name,account_id,campaign_id,adset_id,status,effective_status");
+        const [adSet, ad] = await childReads!;
         if (adSet.campaign_id !== campaign.external_campaign_id || ad.campaign_id !== campaign.external_campaign_id || ad.adset_id !== campaign.external_adset_id || String(adSet.account_id) !== expectedAccount || String(ad.account_id) !== expectedAccount || !adSet.status || !ad.status) throw new Error("Entités Meta incohérentes");
         const allStates = [...metaObjectStates(live), ...metaObjectStates(adSet), ...metaObjectStates(ad)];
         if (allStates.some((status) => terminalMetaStatuses.has(status))) return fail("Un objet Meta est archivé ou supprimé; action indisponible.", 409);

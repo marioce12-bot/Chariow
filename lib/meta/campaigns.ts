@@ -482,9 +482,8 @@ export async function setMetaObjectStatus(input: { id: string; accessToken: stri
  * et démarre la diffusion réelle. Appelé uniquement après confirmation du paiement.
  */
 export async function activateMetaCampaign(input: { campaignId: string; adSetId: string; adId: string; accessToken: string }) {
-  await setMetaObjectStatus({ id: input.campaignId, accessToken: input.accessToken, status: "ACTIVE" });
-  await setMetaObjectStatus({ id: input.adSetId, accessToken: input.accessToken, status: "ACTIVE" });
-  await setMetaObjectStatus({ id: input.adId, accessToken: input.accessToken, status: "ACTIVE" });
+  // Les trois changements de statut sont indépendants : envoyés en parallèle (≈ 1 aller-retour Meta au lieu de 3).
+  await Promise.all([input.campaignId, input.adSetId, input.adId].map((id) => setMetaObjectStatus({ id, accessToken: input.accessToken, status: "ACTIVE" })));
 }
 
 /**
@@ -492,9 +491,8 @@ export async function activateMetaCampaign(input: { campaignId: string; adSetId:
  * pilotage automatique quand la campagne n'est pas rentable.
  */
 export async function pauseMetaCampaign(input: { campaignId: string; adSetId: string; adId: string; accessToken: string }) {
-  await setMetaObjectStatus({ id: input.campaignId, accessToken: input.accessToken, status: "PAUSED" });
-  await setMetaObjectStatus({ id: input.adSetId, accessToken: input.accessToken, status: "PAUSED" });
-  await setMetaObjectStatus({ id: input.adId, accessToken: input.accessToken, status: "PAUSED" });
+  // Les trois changements de statut sont indépendants : envoyés en parallèle (≈ 1 aller-retour Meta au lieu de 3).
+  await Promise.all([input.campaignId, input.adSetId, input.adId].map((id) => setMetaObjectStatus({ id, accessToken: input.accessToken, status: "PAUSED" })));
 }
 
 /**
