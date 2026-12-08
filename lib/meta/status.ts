@@ -12,6 +12,16 @@ export function getMetaPausedReason(value: unknown): string | null {
   return isMetaPausedReason(value) ? value.slice(META_PAUSE_REASON_PREFIX.length).trim() : null;
 }
 
+/**
+ * Pause « simple » chez Meta (campagne, ensemble ou annonce en pause, sans souci de compte) :
+ * le badge « En pause » suffit, le message d'explication n'est pas affiché. Les causes à traiter
+ * (facturation, compte, désactivation) gardent leur message.
+ */
+export function isPlainMetaPause(value: unknown): boolean {
+  const reason = getMetaPausedReason(value);
+  return reason !== null && /\(état (?:PAUSED|CAMPAIGN_PAUSED|ADSET_PAUSED|AD_PAUSED)\)\./.test(reason);
+}
+
 /** Classifies lifecycle evidence without treating vague errors as terminal. */
 export function getMetaCampaignLifecycle(status: string, externalError: unknown): "archived" | "deleted" | "unavailable" | null {
   const normalized = status.trim().toLowerCase();
