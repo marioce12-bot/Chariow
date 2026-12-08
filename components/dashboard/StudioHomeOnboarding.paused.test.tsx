@@ -28,12 +28,12 @@ describe("Studio formats temporarily paused", () => {
     expect(buttons).toHaveLength(3);
     for (const button of buttons) {
       expect(button.disabled).toBe(true);
-      expect(button.textContent).toContain("Bientôt de retour");
+      expect(button.textContent).toContain("Indisponible pour le moment");
       act(() => button.click());
     }
     expect(onSelectMode).not.toHaveBeenCalled();
     expect(container.querySelectorAll(".studio-mobile-choice.is-unavailable")).toHaveLength(3);
     expect(container.querySelectorAll(".studio-paused-badge")).toHaveLength(3);
-    expect(container.textContent).toContain("bientôt de nouveau disponible");
+    expect(container.textContent).toContain("améliorer cette fonctionnalité");
   });
 });

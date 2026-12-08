@@ -5,9 +5,9 @@
 export const STUDIO_FORMATS_PAUSED = true;
 
 export function studioPausedBadge(en: boolean) {
-  return en ? "We’re improving this — available again soon" : "En cours d’amélioration — bientôt de nouveau disponible";
+  return en ? "Our team is improving this feature. It will be available again very soon." : "Notre équipe est en train d’améliorer cette fonctionnalité. Elle sera de nouveau disponible très bientôt.";
 }
 
 export function studioPausedShort(en: boolean) {
-  return en ? "Coming back soon" : "Bientôt de retour";
+  return en ? "Unavailable for now" : "Indisponible pour le moment";
 }
