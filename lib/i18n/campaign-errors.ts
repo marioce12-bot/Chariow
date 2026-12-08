@@ -106,6 +106,12 @@ export function campaignErrorMessage(rawError: string | null | undefined, locale
     return t("ads.errors.creative", { platform: platformLabel });
   }
 
-  // Never show an unrecognized technical response verbatim to a customer.
+  // Meta's unrecognized responses often contain the only actionable diagnosis
+  // (error_user_msg, subcode and fbtrace_id). Keep the provider message visible
+  // instead of hiding it behind a generic error; createMetaGraphError already
+  // excludes access tokens and bounds the stored message to a safe length.
+  if (platform === "meta") {
+    return raw.slice(0, 500);
+  }
   return t("ads.errors.generic", { platform: platformLabel });
 }

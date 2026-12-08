@@ -54,12 +54,11 @@ describe("campaignErrorMessage", () => {
     expect(english).not.toContain("BJ");
   });
 
-  it("never exposes an unrecognized provider/API error verbatim", () => {
-    const raw = "APIError code=991 trace_id=secret invalid field: internal_object";
+  it("keeps an unrecognized Meta diagnostic visible for support", () => {
+    const raw = "Invalid parameter — Impossible de publier cet ensemble de publicités — (subcode 3858196) — [fbtrace_id: AurHtdQx_p_ZT0TEq1DJT64]";
     const message = campaignErrorMessage(raw, "en", translate("en"), "meta");
-    expect(message).toContain("could not launch");
-    expect(message).not.toContain("APIError");
-    expect(message).not.toContain("internal_object");
+    expect(message).toContain("3858196");
+    expect(message).toContain("AurHtdQx_p_ZT0TEq1DJT64");
   });
 });
 
