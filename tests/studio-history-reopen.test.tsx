@@ -3,6 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StudioView } from "../components/dashboard/sections";
+vi.mock("@/lib/studio/availability", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/studio/availability")>()), STUDIO_FORMATS_PAUSED: false }));
 vi.mock("@/lib/i18n/i18n", () => ({ useI18n: () => ({ locale: "fr", t: (key: string) => key }) }));
 vi.mock("@/components/studio/SlideshowStudio", () => ({ SlideshowStudio: ({ selectedTaskId }: { selectedTaskId: string | null }) => <div data-testid="slideshow-studio" data-selected-task-id={selectedTaskId ?? "none"} /> }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
