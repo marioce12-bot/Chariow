@@ -17,8 +17,8 @@ import { metaEndTime, scheduledStartForMeta } from "@/lib/ad-campaigns/schedule"
 
 type Context = { params: Promise<{ id: string }> };
 
-// Cette route envoie la campagne à Meta/TikTok — en ACTIVE directement, dès que
-// l'utilisateur clique sur "Lancer la campagne" à l'étape 5. Il n'y a plus aucun
+// Cette route envoie la campagne à Meta/TikTok — en PAUSED pendant la construction
+// de la hiérarchie Meta, puis en ACTIVE après création de l'annonce. Il n'y a plus aucun
 // paiement ni contrôle de solde avant l'envoi : le compte pub Meta/TikTok de
 // l'utilisateur est facturé directement par la plateforme, pas par Vendeo.
 //
@@ -298,7 +298,7 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
     // fonctions → activation (publishMetaAdWithAdvantage). Désactivé (ou vidéo, sans fonction Advantage+) :
     // annonce créée en PAUSED, l'activation finale se fait ensuite pour tous les objets.
     const adInput = { accountId: `act_${account.meta_account_id}`, accessToken, name: `${campaignName} - Ad`, adsetId: String(adSet.id), creativeId: String(creative.id) };
-    const ad = advantageCreative && !isVideo ? await publishMetaAdWithAdvantage(adInput) : await createMetaAd({ ...adInput, status: "PAUSED" });
+    const ad = advantageCreative && !isVideo ? await publishMetaAdWithAdvantage({ ...adInput, activate: false }) : await createMetaAd({ ...adInput, status: "PAUSED" });
     // Activation finale : en cas de refus ici, la campagne créée est supprimée (catch ci-dessous).
     await activateMetaCampaign({ campaignId: external.id, adSetId: String(adSet.id), adId: String(ad.id), accessToken });
     const { data: updated, error: updateError } = await supabase.from("ad_campaigns").update({ status: "review", meta_ad_account_id: account.id, effective_objective: effectiveObjective, external_campaign_id: external.id, external_adset_id: String(adSet.id), external_creative_id: String(creative.id), external_ad_id: String(ad.id), external_error: null, destination_url: withVendeoCampaignTracking(campaign.destination_url, campaign.id) }).eq("id", campaign.id).eq("user_id", userId).select("id,status,external_campaign_id,external_adset_id,external_creative_id,external_ad_id,effective_objective").single();

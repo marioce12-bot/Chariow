@@ -459,11 +459,11 @@ async function previewMetaAdFeatures(input: { adId: string; accessToken: string 
  * createMetaCreative({ advantageCreative: true }). Même résultat final que
  * createMetaAd({ status: "ACTIVE" }) : une annonce ACTIVE.
  */
-export async function publishMetaAdWithAdvantage(input: { accountId: string; accessToken: string; name: string; adsetId: string; creativeId: string }) {
+export async function publishMetaAdWithAdvantage(input: { accountId: string; accessToken: string; name: string; adsetId: string; creativeId: string; activate?: boolean }) {
   const ad = await createMetaAd({ ...input, status: "PAUSED" });
   const adId = String(ad.id);
   await previewMetaAdFeatures({ adId, accessToken: input.accessToken });
-  await setMetaObjectStatus({ id: adId, accessToken: input.accessToken, status: "ACTIVE" });
+  if (input.activate !== false) await setMetaObjectStatus({ id: adId, accessToken: input.accessToken, status: "ACTIVE" });
   return ad;
 }
 

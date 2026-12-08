@@ -183,7 +183,7 @@ describe("Meta launch without Page-token dependency (mock providers only)", () =
       expect(publishAd).not.toHaveBeenCalled();
     } else {
       expect(createAd).not.toHaveBeenCalled();
-      expect(publishAd).toHaveBeenCalled();
+      expect(publishAd).toHaveBeenCalledWith(expect.objectContaining({ activate: false }));
     }
     if (_kind === "image") expect(createCreative).toHaveBeenCalledWith(expect.objectContaining({ advantageCreative: true }));
     expect(fetch).not.toHaveBeenCalled();
