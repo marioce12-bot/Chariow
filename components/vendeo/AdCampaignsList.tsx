@@ -13,7 +13,7 @@ import { SkeletonRows } from "@/components/dashboard/Skeleton";
 import { useI18n } from "@/lib/i18n/i18n";
 import { campaignErrorMessage } from "@/lib/i18n/campaign-errors";
 import type { PlanId } from "@/lib/plans";
-import { getMetaCampaignLifecycle, getMetaPausedReason, isMetaPausedReason } from "@/lib/meta/status";
+import { getMetaCampaignLifecycle, getMetaPausedReason, isMetaPausedReason, isPlainMetaPause } from "@/lib/meta/status";
 import { useNavigationCache, useNavigationData } from "@/components/dashboard/NavigationDataCache";
 import { CampaignMedia } from "./CampaignMedia";
 import { formatGeoTargetingSummary } from "@/lib/ad-campaigns/geo";
@@ -554,7 +554,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
                       donc le motif doit aussi s'afficher sur "paid". "rejected" est le refus
                       survenu après diffusion (retour async de mapMetaEffectiveStatus) : même
                       logique, le motif doit rester visible dans la liste sans ouvrir le détail. */}
-                  {(c.status === "error" || c.status === "paid" || c.status === "rejected" || metaPausedMessage) && c.external_error ? (
+                  {(c.status === "error" || c.status === "paid" || c.status === "rejected" || metaPausedMessage) && c.external_error && !isPlainMetaPause(c.external_error) ? (
                     <span className="hint-line" style={{ color: metaPausedMessage ? "#92400E" : "#991B1B" }}>{metaPausedMessage ?? campaignErrorMessage(c.external_error, locale, t, c.platform)}</span>
                   ) : null}
                 </div>
@@ -721,7 +721,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
               </div>
             ) : null}
             {editing ? <EditCampaignForm campaign={selected} saving={saving} onCancel={() => setEditing(false)} onSave={async (updates) => { setSaving(true); const response = await fetch(`/api/ad-campaigns/${selected.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updates) }); const result = await response.json().catch(() => null); setSaving(false); if (!response.ok) return; navigationCache.invalidate(); setSelected((current) => current ? { ...current, ...updates, external_error: current.external_error } : current); setEditing(false); void load(); }} /> : <div style={{ display: "grid", gap: 8, fontSize: 13 }}><div><strong>{t("campaigns.network")}</strong> {selected.platform === "meta" ? "Facebook / Instagram" : selected.platform === "pinterest" ? "Pinterest" : "TikTok"}</div><div><strong>{t("campaigns.objective")}</strong> {selected.objective}</div><div><strong>{t("campaigns.audience")}</strong> {formatGeoTargetingSummary(selected.geo_targeting?.country_groups, selected.countries, locale)} · {selected.min_age || 18}-{selected.max_age || 65} {" "}{t("finalExtra.text68")}</div><div><strong>{t("campaigns.budget")}</strong> {Number(selected.daily_budget).toLocaleString("fr-FR")} {" "}{t("finalExtra.text69")}{" "}{selected.is_continuous ? (locale === "en" ? "· continuous delivery" : "· diffusion continue") : <>{selected.duration_days} {" "}{t("sweep1.text330")}</>}{selected.start_at && new Date(selected.start_at).getTime() > Date.now() ? <> · {locale === "en" ? "starts" : "début"} {new Date(selected.start_at).toLocaleString(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "short", timeStyle: "short" })}</> : null}</div>{selected.destination_url ? <div><strong>{t("campaigns.link")}</strong> {selected.destination_url}</div> : null}</div>}
-            {selected.external_error ? (
+            {selected.external_error && !isPlainMetaPause(selected.external_error) ? (
               <div style={{ marginTop: 14, padding: 12, borderRadius: 10, background: isMetaPausedReason(selected.external_error) ? "#FFFBEB" : "#FEE2E2", color: isMetaPausedReason(selected.external_error) ? "#92400E" : "#991B1B", fontSize: 13 }}>
                 <strong>{isMetaPausedReason(selected.external_error) ? (locale === "en" ? "Paused by Meta:" : "En pause chez Meta :") : t("ads.errors.reason")}</strong> {getMetaPausedReason(selected.external_error) ?? campaignErrorMessage(selected.external_error, locale, t, selected.platform)}
                 <br />
