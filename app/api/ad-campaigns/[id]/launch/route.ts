@@ -266,9 +266,10 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
     // Vidéo : envoyée à Meta et traitée AVANT de créer la campagne, pour ne pas laisser de
     // campagne orpheline chez Meta si la vidéo est refusée ou trop longue à traiter.
     const preparedVideo = isVideo ? await prepareMetaCreativeVideo({ accountId: `act_${account.meta_account_id}`, accessToken, videoUrl: campaign.media_url, name: campaignName }) : null;
-    // On crée directement en ACTIVE : le clic sur "Lancer la campagne" soumet
-    // immédiatement la campagne à la modération Meta.
-    const external = await createMetaCampaign({ accountId: `act_${account.meta_account_id}`, accessToken, name: campaignName, objective: effectiveObjective, dailyBudget: Number(campaign.daily_budget), status: "ACTIVE" });
+    // Toute la hiérarchie est créée en PAUSED (campagne → ensemble → créative → annonce), puis
+    // activée d'un coup à la fin : un ensemble ACTIVE sans annonce est refusé par Meta
+    // ("Impossible de publier cet ensemble de publicités", subcode 3858196).
+    const external = await createMetaCampaign({ accountId: `act_${account.meta_account_id}`, accessToken, name: campaignName, objective: effectiveObjective, dailyBudget: Number(campaign.daily_budget), status: "PAUSED" });
     createdMetaCampaignId = external.id;
     const adSet = await createMetaAdSet({
       accountId: `act_${account.meta_account_id}`,
@@ -290,14 +291,16 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
       endTime,
       startTime,
       advantageAudience,
-      status: "ACTIVE",
+      status: "PAUSED",
     });
     const creative = await createCampaignCreative({ userId, accountId: `act_${account.meta_account_id}`, accessToken, name: `${campaignName} - Creative`, pageId, link: withVendeoCampaignTracking(campaign.destination_url, campaign.id), headline: campaignName, advantageCreative, campaign, preparedVideo });
     // Advantage+ créative activé : Meta impose le parcours création en PAUSED → aperçu des
     // fonctions → activation (publishMetaAdWithAdvantage). Désactivé (ou vidéo, sans fonction Advantage+) :
-    // annonce créée ACTIVE directement.
+    // annonce créée en PAUSED, l'activation finale se fait ensuite pour tous les objets.
     const adInput = { accountId: `act_${account.meta_account_id}`, accessToken, name: `${campaignName} - Ad`, adsetId: String(adSet.id), creativeId: String(creative.id) };
-    const ad = advantageCreative && !isVideo ? await publishMetaAdWithAdvantage(adInput) : await createMetaAd({ ...adInput, status: "ACTIVE" });
+    const ad = advantageCreative && !isVideo ? await publishMetaAdWithAdvantage(adInput) : await createMetaAd({ ...adInput, status: "PAUSED" });
+    // Activation finale : en cas de refus ici, la campagne créée est supprimée (catch ci-dessous).
+    await activateMetaCampaign({ campaignId: external.id, adSetId: String(adSet.id), adId: String(ad.id), accessToken });
     const { data: updated, error: updateError } = await supabase.from("ad_campaigns").update({ status: "review", meta_ad_account_id: account.id, effective_objective: effectiveObjective, external_campaign_id: external.id, external_adset_id: String(adSet.id), external_creative_id: String(creative.id), external_ad_id: String(ad.id), external_error: null, destination_url: withVendeoCampaignTracking(campaign.destination_url, campaign.id) }).eq("id", campaign.id).eq("user_id", userId).select("id,status,external_campaign_id,external_adset_id,external_creative_id,external_ad_id,effective_objective").single();
     if (updateError) { launchPersisted = true; return NextResponse.json({ error: "Campagne Meta créée mais statut Vendeo non enregistré" }, { status: 502 }); }
     launchPersisted = true;

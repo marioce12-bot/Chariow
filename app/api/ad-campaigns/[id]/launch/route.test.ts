@@ -122,6 +122,15 @@ describe("Meta launch cleanup after a refusal (mock providers only)", () => {
     expect((await response.json()).error).toContain("Invalid parameter");
   });
 
+  it("deletes the paused campaign when the final activation is refused", async () => {
+    setupDraft();
+    provider.mockRejectedValue(new Error("activation refused"));
+    deleteCampaign.mockResolvedValue(undefined);
+    const response = await POST(request(), context());
+    expect(response.status).toBe(502);
+    expect(deleteCampaign).toHaveBeenCalledWith({ campaignId: "meta-campaign-1", accessToken: "account-access-token" });
+  });
+
   it("does not try to delete anything when the campaign itself could not be created", async () => {
     setupDraft();
     createCampaign.mockRejectedValue(new Error("Invalid parameter"));
@@ -164,11 +173,13 @@ describe("Meta launch without Page-token dependency (mock providers only)", () =
     expect(await response.json()).toMatchObject({ campaign: { status: "review" } });
     expect(pageToken).not.toHaveBeenCalled();
     expect(createCampaign).toHaveBeenCalledWith(expect.objectContaining({ accountId: "act_123", accessToken: "account-access-token" }));
-    expect(createAdSet).toHaveBeenCalledWith(expect.objectContaining({ accessToken: "account-access-token" }));
+    expect(createAdSet).toHaveBeenCalledWith(expect.objectContaining({ accessToken: "account-access-token", status: "PAUSED" }));
+    expect(createCampaign).toHaveBeenCalledWith(expect.objectContaining({ status: "PAUSED" }));
+    expect(provider).toHaveBeenCalledWith(expect.objectContaining({ campaignId: "meta-campaign-1", adSetId: "adset-1", adId: "ad-1", accessToken: "account-access-token" }));
     expect(createAdSet.mock.calls[0][0]).not.toHaveProperty("publisherPlatforms");
     expect(creative).toHaveBeenCalledWith(expect.objectContaining({ accountId: "act_123", accessToken: "account-access-token", pageId: "page-1" }));
     if (_kind === "video") {
-      expect(createAd).toHaveBeenCalledWith(expect.objectContaining({ status: "ACTIVE" }));
+      expect(createAd).toHaveBeenCalledWith(expect.objectContaining({ status: "PAUSED" }));
       expect(publishAd).not.toHaveBeenCalled();
     } else {
       expect(createAd).not.toHaveBeenCalled();
