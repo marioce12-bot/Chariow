@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const dashboard = readFileSync(new URL("../components/dashboard/sections.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../app/styles/dashboard.css", import.meta.url), "utf8");
-const card = (format: string) => dashboard.match(new RegExp(`<article className="studio-mobile-choice" data-studio-format="${format}">([\\s\\S]*?)</article>`))?.[1] ?? "";
+const card = (format: string) => dashboard.match(new RegExp(String.raw`<article className=\{\`studio-mobile-choice[^\`]*\`\} aria-disabled=\{STUDIO_FORMATS_PAUSED\} data-studio-format="${format}">([\s\S]*?)</article>`))?.[1] ?? "";
 const previewComponent = dashboard.match(/function StudioFormatPreviewVideo[\s\S]*?\n}\n\nexport function StudioView/)?.[0] ?? "";
 
 describe("mobile Studio format cards", () => {

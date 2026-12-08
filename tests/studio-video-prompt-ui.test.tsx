@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/i18n";
 import { StudioView } from "@/components/dashboard/sections";
+vi.mock("@/lib/studio/availability", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/studio/availability")>()), STUDIO_FORMATS_PAUSED: false }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
