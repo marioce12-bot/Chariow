@@ -9,6 +9,7 @@ function query(result: unknown) {
   const builder: any = {
     select: vi.fn(() => builder),
     eq: vi.fn(() => builder),
+    or: vi.fn(() => builder),
     order: vi.fn(() => builder),
     limit: vi.fn(() => builder),
     then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(result).then(resolve, reject),
@@ -33,6 +34,8 @@ describe("GET /api/notifications", () => {
       unreadCount: 1,
     });
     expect(from).toHaveBeenCalledTimes(2);
+    expect(primary.or).toHaveBeenCalledWith(expect.stringContaining("not.in.(chariow_sale,shopify_sale)"));
+    expect(primary.or).toHaveBeenCalledWith(expect.stringContaining("is.null"));
     expect(legacy.select).toHaveBeenCalledWith("id,type,title,body,action_url,metadata,read_at,created_at");
   });
 
