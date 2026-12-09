@@ -101,9 +101,12 @@
     background-color 160ms ease,
     border-color 160ms ease;
 }
-.dashboard-platform .ov-sale:hover {
+.dashboard-platform .ov-sale:not(.ov-sale-static):hover {
   background: var(--dashboard-blue-soft);
   border-color: #c9d9fc;
+}
+.dashboard-platform .ov-sale-static {
+  cursor: default;
 }
 .dashboard-platform
   :is(.ov-sale-thumb, .ov-product-thumb, .report-product-icon, .store-logo) {

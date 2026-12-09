@@ -239,11 +239,8 @@ export function OverviewHome({
   const campaignCountUnavailable = campaignReading.error || variantPackReading.error;
   const periodLoading = selectedPeriodLoading && periodDays !== 30;
   const alerts = alertReading.data?.alerts ?? [];
-  const [selectedSale, setSelectedSale] = useState<SaleRow | null>(null);
   const [productSpendReading, setProductSpendReading] = useState<ProductSpendReading | null>(null);
   const handleProductCampaignSpendChange = useCallback((reading: ProductSpendReading) => setProductSpendReading(reading), []);
-  const saleTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const saleCloseRef = useRef<HTMLButtonElement | null>(null);
   // Ce composant n'est monté qu'après le premier chargement (côté navigateur) : on lit donc
   // l'heure de l'appareil tout de suite, sans décalage serveur / navigateur ni salutation provisoire.
   const [now, setNow] = useState<Date>(() => new Date());
@@ -254,26 +251,6 @@ export function OverviewHome({
     return () => clearInterval(timer);
   }, []);
 
-  // Garder le focus dans le flux du dialogue, fermer avec Échap et restaurer le déclencheur.
-  useEffect(() => {
-    if (!selectedSale) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    saleCloseRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSelectedSale(null);
-      if (event.key === "Tab") {
-        event.preventDefault();
-        saleCloseRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
-      saleTriggerRef.current?.focus();
-    };
-  }, [selectedSale]);
 
   const overview = data?.overview ?? null;
   const products: ProductData[] = data?.products ?? analytics?.products ?? [];
@@ -479,7 +456,7 @@ export function OverviewHome({
               <ul className="ov-sales">
                 {saleRows.map((row) => (
                   <li key={row.key}>
-                    <button type="button" className="ov-sale" onClick={(event) => { saleTriggerRef.current = event.currentTarget; setSelectedSale(row); }} aria-haspopup="dialog">
+                    <div className="ov-sale ov-sale-static">
                       <span className="ov-sale-thumb">
                         {row.image ? <img src={row.image} alt="" loading="lazy" /> : <Package size={18} />}
                         <span className="ov-sale-dot">{statusIcon(row.group, 14)}</span>
@@ -489,7 +466,7 @@ export function OverviewHome({
                         <span className="hint-line">{row.product} · {row.date}</span>
                       </span>
                       <strong className="ov-sale-amount">{row.amount}</strong>
-                    </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -528,33 +505,6 @@ export function OverviewHome({
             ))}
           </div>
         </section>
-      ) : null}
-
-      {/* Fenêtre de détail d'un événement Chariow : uniquement les infos utiles */}
-      {selectedSale ? (
-        <div className="sale-modal-backdrop" role="presentation" onClick={() => setSelectedSale(null)}>
-          <section className="sale-modal sale-modal-wide" role="dialog" aria-modal="true" aria-labelledby="sale-modal-title" onClick={(event) => event.stopPropagation()}>
-            <button ref={saleCloseRef} type="button" className="sale-modal-close" aria-label={tr(t("wizardExtra.close"), "Close")} onClick={() => setSelectedSale(null)}>×</button>
-            <span className="eyebrow">{tr(t("sweep2.text154"), "Event details")}</span>
-            <h2 id="sale-modal-title">{selectedSale.label}</h2>
-            <div className="ov-modal-product">
-              <span className="ov-sale-thumb">{selectedSale.image ? <img src={selectedSale.image} alt="" /> : <Package size={22} />}</span>
-              <p>{selectedSale.product}</p>
-            </div>
-
-            <div className="sale-detail-grid">
-              <div><small>{tr("Client", "Customer")}</small><strong>{selectedSale.contact.name ?? "—"}</strong></div>
-              <div><small>{tr("E-mail", "Email")}</small><strong>{selectedSale.contact.email ?? "—"}</strong></div>
-              <div><small>{tr(t("adminComplete.phone"), "Phone")}</small><strong>{selectedSale.contact.phone ?? "—"}</strong></div>
-              <div><small>{tr(t("wizardExtra.location.country"), "Country")}</small><strong>{selectedSale.contact.country ?? "—"}</strong></div>
-              {selectedSale.group === "failed" ? (
-                <div><small>{tr(t("sweep3.text155"), "Failure reason")}</small><strong>{selectedSale.contact.failureReason ?? "—"}</strong></div>
-              ) : null}
-              <div><small>{tr("Date", "Date")}</small><strong>{selectedSale.date}</strong></div>
-              <div><small>{tr(t("optionsExtra.text17"), "Time")}</small><strong>{selectedSale.clock}</strong></div>
-            </div>
-          </section>
-        </div>
       ) : null}
     </div>
   );
