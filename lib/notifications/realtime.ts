@@ -26,6 +26,12 @@ export type RealtimeNotification = {
   created_at: string;
 };
 
+/** Sale alerts are delivered as push only; their rows stay in the table for dedupe/retry but never show in the bell. */
+export function isSalePushOnly(metadata: unknown): boolean {
+  const kind = metadata && typeof metadata === "object" ? (metadata as Record<string, unknown>).kind : null;
+  return kind === "chariow_sale" || kind === "shopify_sale";
+}
+
 function asNotification(value: unknown, userId: string): RealtimeNotification | null {
   if (!value || typeof value !== "object") return null;
   const row = value as NotificationInsert;
@@ -65,6 +71,7 @@ export function subscribeUserNotifications(
       if (!active) return;
       const notification = asNotification((payload as { new?: unknown }).new, userId);
       if (!notification || seen.has(notification.id)) return;
+      if (isSalePushOnly(notification.metadata)) return;
       seen.add(notification.id);
       if (seen.size > 200) seen.delete(seen.values().next().value!);
       onInsert(notification);

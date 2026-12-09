@@ -4,6 +4,10 @@ import { requireUser } from "@/lib/auth";
 const NOTIFICATION_COLUMNS = "id,type,title,body,action_url,category,replies_enabled,metadata,read_at,created_at";
 const LEGACY_NOTIFICATION_COLUMNS = "id,type,title,body,action_url,metadata,read_at,created_at";
 
+// Sale alerts are push-only: rows remain for dedupe/retry but are hidden from the bell.
+// NULL kind must stay visible (admin messages), hence the explicit is.null branch.
+const SALE_FILTER = "metadata->>kind.is.null,metadata->>kind.not.in.(chariow_sale,shopify_sale)";
+
 function missingNotificationEnhancementColumns(error: { code?: string; message?: string }) {
   const message = error.message?.toLowerCase() ?? "";
   return error.code === "42703" || error.code === "PGRST204"
@@ -18,6 +22,7 @@ export async function GET() {
     .from("user_notifications")
     .select(NOTIFICATION_COLUMNS)
     .eq("user_id", user.id)
+    .or(SALE_FILTER)
     .order("created_at", { ascending: false })
     .limit(50);
   if (error && missingNotificationEnhancementColumns(error)) {
@@ -25,6 +30,7 @@ export async function GET() {
       .from("user_notifications")
       .select(LEGACY_NOTIFICATION_COLUMNS)
       .eq("user_id", user.id)
+      .or(SALE_FILTER)
       .order("created_at", { ascending: false })
       .limit(50);
     if (legacy.error) return NextResponse.json({ error: legacy.error.message }, { status: 500 });
