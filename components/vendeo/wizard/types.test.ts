@@ -62,3 +62,19 @@ describe("wizardStateForProductSelection", () => {
     expect(next.destinationUrl).toBe("https://shop.example/prd_new");
   });
 });
+
+describe("wizardStateForProductSelection — changement de produit", () => {
+  const prod = (id: string, name: string) => ({ id, name, description: null, price: 1, currency: "XOF", image: null, url: `https://x.test/${id}` });
+  const base = { ...DEFAULT_WIZARD_STATE, product: prod("a", "A"), adSetName: "Ensemble A", adName: "Pub A", mediaUrl: "https://img/a.png", carouselUrls: ["https://img/a2.png"], carouselSaved: true, adText: "Texte A", title: "Titre A", destinationUrl: "https://x.test/a", dailyBudget: 12, minAge: 22, maxAge: 40, callToAction: "SHOP_NOW" as const };
+
+  it("vide le contenu du produit précédent mais garde les réglages", () => {
+    const next = wizardStateForProductSelection(base, prod("b", "B"));
+    expect(next).toMatchObject({ adSetName: "", adName: "", mediaUrl: "", carouselUrls: [], carouselSaved: false, adText: "", title: "" });
+    expect(next.destinationUrl).toContain("/b");
+    expect(next).toMatchObject({ dailyBudget: 12, minAge: 22, maxAge: 40, callToAction: "SHOP_NOW" });
+  });
+  it("ne touche à rien si le produit est le même", () => {
+    const next = wizardStateForProductSelection(base, prod("a", "A"));
+    expect(next).toMatchObject({ adText: "Texte A", title: "Titre A", mediaUrl: "https://img/a.png", destinationUrl: "https://x.test/a" });
+  });
+});
