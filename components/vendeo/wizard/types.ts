@@ -179,11 +179,23 @@ export function destinationUrlForProduct(product: ChariowProductLite | null | un
 }
 
 /** Select a catalog product without carrying a previous product's destination link forward. */
+/** Changer de produit réinitialise tout ce qui vient de l'ancien produit (lien, nom de l'ensemble et
+ *  de la pub, visuel/carrousel, texte, titre) : l'étape 2 les repré-remplit avec les données du nouveau
+ *  produit. Les réglages (audience, lieux, budget, durée, bouton, Advantage+, comptes) sont conservés,
+ *  ce qui permet de dupliquer une campagne avec un autre produit. */
 export function wizardStateForProductSelection(state: WizardState, product: ChariowProductLite): WizardState {
+  if (state.product?.id === product.id) return { ...state, product };
   return {
     ...state,
     product,
-    destinationUrl: state.product?.id === product.id ? state.destinationUrl : destinationUrlForProduct(product),
+    destinationUrl: destinationUrlForProduct(product),
+    adSetName: "",
+    adName: "",
+    mediaUrl: "",
+    carouselUrls: [],
+    carouselSaved: false,
+    adText: "",
+    title: "",
   };
 }
 
