@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { getTrialNotice } from "@/lib/subscription/trial-notice";
+import { getPaidNotice, getTrialNotice } from "@/lib/subscription/trial-notice";
 import { TrialEndingPopup } from "@/components/dashboard/TrialEndingPopup";
 import { I18nProvider } from "@/lib/i18n/i18n";
 
@@ -60,5 +60,19 @@ describe("TrialEndingPopup", () => {
     const { host, cleanup } = mount({ status: "active", trial_active: false, trial_ends_at: null } as never);
     expect(host.querySelector('[role="dialog"]')).toBeNull();
     cleanup();
+  });
+});
+
+describe("getPaidNotice", () => {
+  const paid = (end: string) => ({ status: "active", trial_active: false, current_period_end: end });
+  it("rappelle à 3 jours ou moins, jusqu'à la fin du dernier jour", () => {
+    expect(getPaidNotice(paid("2026-12-05"), now)?.kind).toBe("paid");
+    expect(getPaidNotice(paid("2026-12-03"), now)?.state).toBe("ending");
+  });
+  it("ne rappelle pas trop tôt, après l'échéance, ni hors abonnement payant", () => {
+    expect(getPaidNotice(paid("2026-12-10"), now)).toBeNull();
+    expect(getPaidNotice(paid("2026-12-02"), now)).toBeNull();
+    expect(getPaidNotice({ status: "trialing", trial_active: true, current_period_end: "2026-12-04" }, now)).toBeNull();
+    expect(getPaidNotice(null, now)).toBeNull();
   });
 });
