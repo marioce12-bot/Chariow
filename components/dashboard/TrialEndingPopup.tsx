@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { Hourglass, Sparkles, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n/i18n";
-import { getTrialNotice, type TrialNotice } from "@/lib/subscription/trial-notice";
+import { getPaidNotice, getTrialNotice, type TrialNotice } from "@/lib/subscription/trial-notice";
 
 type Props = {
-  subscription: { status?: string | null; trial_active?: boolean | null; trial_ends_at?: string | null } | null;
+  subscription: { status?: string | null; trial_active?: boolean | null; trial_ends_at?: string | null; current_period_end?: string | null } | null;
   onActivate: () => void;
 };
 
@@ -15,6 +15,16 @@ function copyFor(locale: "fr" | "en", notice: TrialNotice) {
   const left = notice.hoursLeft <= 24
     ? (fr ? `${notice.hoursLeft} h` : `${notice.hoursLeft}h`)
     : (fr ? `${notice.daysLeft} jours` : `${notice.daysLeft} days`);
+  if (notice.kind === "paid") {
+    return {
+      badge: fr ? `Il reste ${left}` : `${left} left`,
+      title: fr ? "Ton abonnement arrive à terme" : "Your subscription is ending",
+      text: fr
+        ? "Renouvelle ton abonnement pour continuer à utiliser Vendeo sans interruption : IA, Studio, pubs et rapports."
+        : "Renew your subscription to keep using Vendeo without interruption: AI, Studio, ads and reports.",
+      action: fr ? "Renouveler mon abonnement" : "Renew my subscription",
+    };
+  }
   if (notice.state === "ended") {
     return {
       badge: fr ? "Essai terminé" : "Trial ended",
@@ -36,7 +46,7 @@ function copyFor(locale: "fr" | "en", notice: TrialNotice) {
 export function TrialEndingPopup({ subscription, onActivate }: Props) {
   const { locale } = useI18n();
   const [open, setOpen] = useState(true);
-  const notice = getTrialNotice(subscription);
+  const notice = getTrialNotice(subscription) ?? getPaidNotice(subscription);
   const visible = open && notice !== null;
 
   useEffect(() => {
@@ -65,7 +75,7 @@ export function TrialEndingPopup({ subscription, onActivate }: Props) {
           <p>{copy.text}</p>
           <button type="button" className="trial-pop-action" onClick={() => { setOpen(false); onActivate(); }}>
             <Sparkles size={17} aria-hidden="true" />
-            {fr ? "Activer mon abonnement" : "Activate my subscription"}
+            {"action" in copy && copy.action ? copy.action : fr ? "Activer mon abonnement" : "Activate my subscription"}
           </button>
         </div>
       </section>
