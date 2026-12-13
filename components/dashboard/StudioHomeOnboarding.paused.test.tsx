@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StudioHomeOnboarding } from "./StudioHomeOnboarding";
-import { STUDIO_FORMATS_PAUSED } from "@/lib/studio/availability";
+vi.mock("@/lib/studio/use-studio-paused", () => ({ useStudioPaused: () => true }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement | null = null;
@@ -16,8 +16,6 @@ afterEach(() => {
 });
 
 describe("Studio formats temporarily paused", () => {
-  it("is switched on", () => { expect(STUDIO_FORMATS_PAUSED).toBe(true); });
-
   it("greys the three formats, shows the improvement badge and ignores clicks", () => {
     const onSelectMode = vi.fn();
     container = document.createElement("div");
