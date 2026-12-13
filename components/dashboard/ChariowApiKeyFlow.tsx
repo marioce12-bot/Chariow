@@ -103,6 +103,10 @@ const flowCopy: Record<string, { fr: string; en: string }> = {
   haveKey: { fr: "J’ai déjà ma clé", en: "I already have my key" },
   pastePrompt: { fr: "Colle ta clé API Chariow", en: "Paste your Chariow API key" },
   pasteManual: { fr: "Ta clé reste chiffrée et n’est jamais stockée dans ton navigateur.", en: "Your key stays encrypted and is never stored in your browser." },
+  pulseTitle: { fr: "Ventes en temps réel (recommandé)", en: "Real-time sales (recommended)" },
+  pulseGuide: { fr: "Dans Chariow : Automatisations > Pulses > créer un Pulse, événement « Vente réussie », avec l’URL ci-dessous. Colle ensuite le secret du Pulse (whsec_…) ici.", en: "In Chariow: Automations > Pulses > create a Pulse for the “Successful sale” event with the URL below. Then paste the Pulse secret (whsec_…) here." },
+  pulseLabel: { fr: "Secret du Pulse (optionnel)", en: "Pulse secret (optional)" },
+  pulseInvalid: { fr: "Le secret du Pulse doit commencer par whsec_. Copie-le depuis Chariow (Automatisations > Pulses).", en: "The Pulse secret must start with whsec_. Copy it from Chariow (Automations > Pulses)." },
   submit: { fr: "Connecter ma boutique", en: "Connect my store" },
   cancel: { fr: "Annuler", en: "Cancel" },
   back: { fr: "Retour", en: "Back" },
@@ -141,6 +145,8 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
   const [step, setStep] = useState<FlowStep>("instructions");
   const [stepRestored, setStepRestored] = useState(false);
   const [apiKey, setApiKey] = useState("");
+  const [pulseSecret, setPulseSecret] = useState("");
+  const pulseUrl = typeof window === "undefined" ? "/api/integrations/chariow/pulses" : `${window.location.origin}/api/integrations/chariow/pulses`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
@@ -190,8 +196,9 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
     setGenericError(false);
     setScopes([]);
     try {
-      const body: { apiKey: string; storeId?: string } = { apiKey };
+      const body: { apiKey: string; storeId?: string; pulseSecret?: string } = { apiKey };
       if (storeId) body.storeId = storeId;
+      if (pulseSecret.trim()) body.pulseSecret = pulseSecret.trim();
       const response = await fetch("/api/integrations/chariow/api-key", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -200,6 +207,7 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
       const payload = await response.json().catch(() => ({})) as ApiErrorPayload;
       if (response.ok) {
         setApiKey("");
+        setPulseSecret("");
         if (keyInput) keyInput.value = "";
         clearSavedStep();
         setSuccess(true);
@@ -230,6 +238,9 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
           setError(seconds === null ? base : `${base} (${seconds} ${en ? "seconds" : "secondes"}).`);
           break;
         }
+        case "INVALID_PULSE_SECRET":
+          setError(copy("pulseInvalid"));
+          break;
         case "STORE_LIMIT":
           setError(copy("limit"));
           break;
@@ -325,6 +336,25 @@ export function ChariowApiKeyFlow({ storeId, onConnected, onCancel, embedded = f
         />
       </label>
       <p className="cak-hint"><LockIcon /><span>{copy("pasteManual")}</span></p>
+      <p className="cak-prompt" style={{ marginTop: 16 }}><strong>{copy("pulseTitle")}</strong><br />{copy("pulseGuide")}</p>
+      <label>
+        <span className="cak-label">URL</span>
+        <input className="cak-input" type="text" readOnly value={pulseUrl} onFocus={(event) => event.currentTarget.select()} aria-label="URL du Pulse" />
+      </label>
+      <label>
+        <span className="cak-label">{copy("pulseLabel")}</span>
+        <input
+          className="cak-input"
+          type="password"
+          value={pulseSecret}
+          onChange={(event) => { setPulseSecret(event.target.value); setError(""); setErrorCode(""); }}
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="off"
+          placeholder="whsec_…"
+          aria-label={copy("pulseLabel")}
+        />
+      </label>
       {error ? <div role="alert" className="cak-error">
         <AlertIcon />
         <div>

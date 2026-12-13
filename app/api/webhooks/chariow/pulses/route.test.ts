@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
+  pulseSecretEncrypted: null as string | null,
   notify: vi.fn(), invalidate: vi.fn(), invalidateProducts: vi.fn(), invalidateStoreList: vi.fn(), events: new Map<string, any>(), sales: new Map<string, any>(), signals: new Map<string, any>(),
   signalInserts: 0, filters: [] as any[], upserts: [] as any[], deletes: [] as string[], steps: [] as string[],
   eventError: null as any, saleError: null as any, signalError: null as any, storeError: null as any, store: null as any,
@@ -26,8 +27,9 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (tabl
     return { error: null };
   },
   delete: () => ({ eq: async (_key: string, id: string) => { m.events.delete(id); m.deletes.push(id); return { error: null }; } }),
-  select: () => { const query = { eq: (key: string, value: unknown) => { m.filters.push([table, key, value]); return query; }, in: (key: string, value: unknown) => { m.filters.push([table, key, value]); return query; }, maybeSingle: async () => ({ data: m.store, error: m.storeError }) }; return query; },
+  select: () => { const query = { eq: (key: string, value: unknown) => { m.filters.push([table, key, value]); return query; }, in: (key: string, value: unknown) => { m.filters.push([table, key, value]); return query; }, maybeSingle: async () => ({ data: m.store ? { ...m.store, chariow_pulse_secret_encrypted: m.pulseSecretEncrypted } : m.store, error: m.storeError }) }; return query; },
 }) }) }));
+vi.mock("@/lib/crypto", () => ({ decryptSecret: (value: string) => value.replace(/^enc:/, "") }));
 import { POST } from "./route";
 const fixtureSecret = "local-webhook-test-fixture-not-live";
 const event = (overrides: Record<string, unknown> = {}) => ({ id: "event-1", type: "successful.sale", created_at: "2026-11-01T08:00:00Z", data: { id: "sale-1", status: "paid", amount: { value: 42, currency: "EUR" }, custom_metadata: { store_id: "store-1", user_id: "forged-user" } }, ...overrides });
@@ -88,7 +90,7 @@ describe("Signed Chariow sale webhook", () => {
   it.each([null, "0".repeat(64)])("rejects unsigned or invalidly signed events in development before database writes", async signature => {
     vi.stubEnv("NODE_ENV", "development");
     expect((await POST(request(event(), { signature }))).status).toBe(401);
-    expect(m.events.size).toBe(0); expect(m.sales.size).toBe(0); expect(m.filters).toHaveLength(0);
+    expect(m.events.size).toBe(0); expect(m.sales.size).toBe(0); expect(m.upserts).toHaveLength(0); expect(m.deletes).toHaveLength(0);
   });
   it("rejects a body changed after signing", async () => {
     expect((await POST(request(event({ id: "tampered" }), { signature: sign(JSON.stringify(event())) }))).status).toBe(401);
@@ -138,5 +140,25 @@ describe("Signed Chariow sale webhook", () => {
     expect((await POST(request())).status).toBe(500); expect(m.signalInserts).toBe(0);
     m.invalidate.mockImplementationOnce(() => { throw new Error("fixture cache failure"); });
     expect((await POST(request())).status).toBe(500); expect(m.signalInserts).toBe(0);
+  });
+});
+
+describe("per-store Pulse secret", () => {
+  const sellerSecret = "whsec_seller_fixture_secret_1234";
+  const signWith = (secret: string, raw: string) => crypto.createHmac("sha256", secret).update(raw).digest("hex");
+  it("accepts a Pulse signed with the seller's own secret", async () => {
+    m.pulseSecretEncrypted = `enc:${sellerSecret}`;
+    const raw = JSON.stringify(event());
+    const res = await POST(request(undefined, { raw, signature: signWith(sellerSecret, raw) }));
+    expect(res.status).toBe(200);
+    expect(m.sales.size).toBe(1);
+  });
+  it("rejects a wrong secret or a store without a Pulse secret", async () => {
+    const raw = JSON.stringify(event());
+    m.pulseSecretEncrypted = `enc:${sellerSecret}`;
+    expect((await POST(request(undefined, { raw, signature: signWith("whsec_other_secret_value_99", raw) }))).status).toBe(401);
+    m.pulseSecretEncrypted = null;
+    expect((await POST(request(undefined, { raw, signature: signWith(sellerSecret, raw) }))).status).toBe(401);
+    expect(m.sales.size).toBe(0);
   });
 });

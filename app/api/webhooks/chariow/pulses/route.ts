@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { chariowSaleRows } from "@/lib/chariow/sales-rows";
 import { invalidateChariowAnalytics } from "@/lib/chariow/analytics-cache";
 import { verifyChariowSignature } from "@/lib/attribution-server";
+import { verifyStorePulseSignature } from "@/lib/chariow/pulse-secret";
 import { notifyChariowSales } from "@/lib/chariow/sale-notifications";
 import { invalidateCachedStoreProducts } from "@/lib/shop/products";
 import { invalidateUserStoreList } from "@/lib/shop/cache";
@@ -15,17 +16,23 @@ function record(value: unknown) {
 
 export async function POST(request: Request) {
   const rawBody = await request.text();
-  if (!verifyChariowSignature(rawBody, request.headers.get("x-chariow-signature"), process.env.CHARIOW_PULSE_WEBHOOK_SECRET)) {
-    return NextResponse.json({ error: "Signature invalide" }, { status: 401 });
-  }
-
+  const signature = request.headers.get("x-chariow-signature");
   let event: Record<string, unknown>;
   try {
     const parsed: unknown = JSON.parse(rawBody);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid event object");
     event = parsed as Record<string, unknown>;
   } catch {
+    // Un corps illisible ne peut être accepté que s'il est signé avec le secret global.
+    if (!verifyChariowSignature(rawBody, signature, process.env.CHARIOW_PULSE_WEBHOOK_SECRET)) {
+      return NextResponse.json({ error: "Signature invalide" }, { status: 401 });
+    }
     return NextResponse.json({ error: "Payload invalide" }, { status: 400 });
+  }
+  // Secret global (application Chariow) ou secret du Pulse propre à la boutique visée par l'événement.
+  const globallySigned = verifyChariowSignature(rawBody, signature, process.env.CHARIOW_PULSE_WEBHOOK_SECRET);
+  if (!globallySigned && !(await verifyStorePulseSignature(createAdminClient(), rawBody, signature, event))) {
+    return NextResponse.json({ error: "Signature invalide" }, { status: 401 });
   }
 
   const deliveryId = request.headers.get("x-pulse-delivery-id");

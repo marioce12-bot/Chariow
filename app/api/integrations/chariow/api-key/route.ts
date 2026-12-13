@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptSecret } from "@/lib/crypto";
 import { resolveUserMaxStores } from "@/lib/plans";
 import { invalidateUserStoreList } from "@/lib/shop/cache";
+import { validPulseSecret } from "@/lib/chariow/pulse-secret";
 import { ChariowApiError, ChariowProbeError, probeChariowApiKey, type ChariowProbeStep } from "@/lib/chariow/api-client";
 
 const STORE_ID_PATTERN = /^[^\u0000-\u001f\u007f]{1,128}$/;
@@ -17,6 +18,7 @@ type StoreRow = {
   is_active: boolean;
   connection_status: string | null;
   chariow_api_key_encrypted: string | null;
+  chariow_pulse_secret_encrypted?: string | null;
   created_at?: string;
 };
 
@@ -79,18 +81,19 @@ export async function GET() {
   if (!user) return response;
   const { data, error } = await supabase
     .from("stores")
-    .select("id,chariow_store_id,is_active,connection_status,chariow_api_key_encrypted,created_at")
+    .select("id,chariow_store_id,is_active,connection_status,chariow_api_key_encrypted,chariow_pulse_secret_encrypted,created_at")
     .eq("user_id", user.id)
     .eq("platform", "chariow")
     .order("created_at", { ascending: false })
     .limit(20);
   if (error) return jsonNoStore({ error: "Impossible de lire l’état de la connexion." }, 500);
-  const stores = (data ?? []) as StoreRow[];
+  const stores = (data ?? []) as unknown as StoreRow[];
   const functional = stores.find((store) => store.is_active && store.connection_status === "connected" && Boolean(store.chariow_api_key_encrypted));
   const target = functional ?? stores.find((store) => store.is_active && !store.chariow_api_key_encrypted) ?? stores[0] ?? null;
   const chariowStoreId = target?.chariow_store_id && STORE_ID_PATTERN.test(target.chariow_store_id) ? target.chariow_store_id : null;
   return jsonNoStore({
     connected_by_api_key: Boolean(functional),
+    pulse_configured: Boolean(functional?.chariow_pulse_secret_encrypted),
     store_id: target?.id ?? null,
     chariow_store_id: chariowStoreId,
     chariow_home_url: "https://app.chariow.com",
@@ -106,6 +109,11 @@ export async function POST(request: Request) {
   const requestedStoreId = typeof body?.storeId === "string" ? body.storeId : null;
   if (!validApiKey(apiKey)) {
     return failure({ code: "INVALID_KEY_FORMAT", error: "Colle une clé Chariow qui commence par sk_." }, 400, "store");
+  }
+  // Secret du Pulse « Vente réussie » (optionnel) : permet de recevoir les ventes sans interroger l'API.
+  const rawPulseSecret = typeof body?.pulseSecret === "string" ? body.pulseSecret.trim() : "";
+  if (rawPulseSecret && !validPulseSecret(rawPulseSecret)) {
+    return failure({ code: "INVALID_PULSE_SECRET", error: "Le secret du Pulse doit commencer par whsec_. Copie-le depuis Chariow (Automatisations > Pulses)." }, 400, "store");
   }
 
   let storeInfo: Record<string, unknown>;
@@ -188,8 +196,10 @@ export async function POST(request: Request) {
   }
 
   let encryptedKey: string;
+  let encryptedPulseSecret: string | null = null;
   try {
     encryptedKey = encryptSecret(apiKey);
+    if (rawPulseSecret) encryptedPulseSecret = encryptSecret(rawPulseSecret);
   } catch {
     return failure({ code: "ENCRYPTION_UNAVAILABLE", error: "La connexion sécurisée est momentanément indisponible." }, 500, "save", upstreamStatus, storeResponseFields);
   }
@@ -202,6 +212,7 @@ export async function POST(request: Request) {
     logo_url: logo,
     chariow_store_id: chariowStoreId,
     chariow_api_key_encrypted: encryptedKey,
+    ...(encryptedPulseSecret ? { chariow_pulse_secret_encrypted: encryptedPulseSecret } : {}),
     mcp_url: null,
     access_token_encrypted: null,
     refresh_token_encrypted: null,
