@@ -3,7 +3,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { chariowSaleRows } from "@/lib/chariow/sales-rows";
 import { invalidateChariowAnalytics } from "@/lib/chariow/analytics-cache";
 import { verifyChariowSignature } from "@/lib/attribution-server";
-import { notifyChariowSales } from "@/lib/chariow/sale-notifications";
 import { invalidateCachedStoreProducts } from "@/lib/shop/products";
 import { invalidateUserStoreList } from "@/lib/shop/cache";
 
@@ -92,16 +91,6 @@ export async function POST(request: Request) {
   if (saleError) {
     if (!duplicate) await supabase.from("chariow_pulse_events").delete().eq("event_id", eventId);
     return NextResponse.json({ error: "Vente non enregistrée" }, { status: 500 });
-  }
-
-  if (eventType === "successful.sale") {
-    try {
-      await notifyChariowSales(store, [persistedSale]);
-    } catch (error) {
-      console.error("Chariow sale notification failed", error instanceof Error ? error.message : "unknown");
-      if (!duplicate) await supabase.from("chariow_pulse_events").delete().eq("event_id", eventId);
-      return NextResponse.json({ error: "Notification non enregistrée" }, { status: 500 });
-    }
   }
 
   try {

@@ -19,15 +19,10 @@ describe("background Chariow sale notifications", () => {
     expect((await POST(new Request("https://test/api/cron/chariow/sync"))).status).toBe(401);
     expect(m.snapshot).not.toHaveBeenCalled(); expect(m.notify).not.toHaveBeenCalled();
   });
-  it("passes the complete wrapped sales collection and trusted store to notifications", async () => {
+  it("stores the synced sales without sending notifications", async () => {
     const response = await GET(new Request("https://test/api/cron/chariow/sync", { headers: { authorization: "Bearer test-cron" } }));
     expect(response.status).toBe(200); expect(m.upserts).toHaveLength(1);
-    expect(m.notify).toHaveBeenCalledWith(m.store, sales);
+    expect(m.notify).not.toHaveBeenCalled();
     expect((await response.json()).synced[0].sales_synced).toBe(1);
-  });
-  it("preserves sales synchronization if notification delivery fails", async () => {
-    m.notify.mockRejectedValue(new Error("push unavailable"));
-    const response = await GET(new Request("https://test/api/cron/chariow/sync", { headers: { authorization: "Bearer test-cron" } }));
-    expect(response.status).toBe(200); expect((await response.json()).synced[0]).not.toHaveProperty("error");
   });
 });

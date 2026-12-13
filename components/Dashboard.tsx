@@ -45,7 +45,6 @@ import { DashboardStoreSelector } from "./dashboard/StoreSelector";
 import "@/app/dashboard-refinement.css";
 import { useMobileNavVisibility } from "./dashboard/useMobileNavVisibility";
 import { StoreConnectionGate, hasConnectedCommerceStore, shouldShowStoreConnectionGate, STORE_ONBOARDING_STORAGE_KEY } from "./dashboard/StoreConnectionGate";
-import { SaleCelebration } from "./dashboard/SaleCelebration";
 import { ReferralBonusPopup } from "./dashboard/ReferralBonusPopup";
 import { FirstStoreWelcome } from "./dashboard/FirstStoreWelcome";
 import { hasActivePaidTrainingSubscription, shouldShowRecurringTrainingWelcome, TrainingWelcome } from "./dashboard/TrainingWelcome";
@@ -657,7 +656,6 @@ function DashboardWorkspace() {
   function replayGuide() { setActive(DEFAULT_DASHBOARD_SECTION); setMoreOpen(false); setGuideMenuTarget(null); onboarding.replay(); }
   return (
     <>
-    {notificationUserId && !needsStoreConnection && !loadingData && !onboardingOpen && <SaleCelebration key={notificationUserId} userId={notificationUserId} />}
     <main className={`app-shell dashboard-platform${active === "Vendeo AI" ? " dashboard-assistant-active" : ""}${isOffline ? " dashboard-is-offline" : ""}`}>
       <div className="dashboard-workspace" inert={needsStoreConnection || onboardingOpen ? true : undefined} aria-hidden={needsStoreConnection || onboardingOpen ? true : undefined}>
       {isOffline ? <div role="status" aria-live="polite" className="offline-notice">{w("offline")}</div> : null}

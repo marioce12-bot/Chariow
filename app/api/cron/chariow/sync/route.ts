@@ -3,7 +3,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getChariowSnapshot } from "@/lib/chariow/analytics";
 import { chariowSaleRows } from "@/lib/chariow/sales-rows";
 import { autoMapChariowCampaigns } from "@/lib/attribution/auto-map";
-import { notifyChariowSales } from "@/lib/chariow/sale-notifications";
 import { getChariowApiErrorDetails, retryAfterHeader } from "@/lib/chariow/api-errors";
 import { invalidateChariowAnalytics } from "@/lib/chariow/analytics-cache";
 import { invalidateCachedStoreProducts } from "@/lib/shop/products";
@@ -30,11 +29,6 @@ export async function POST(request: Request) {
       if (rows.length) {
         const { error: upsertError } = await supabase.from("chariow_sales").upsert(rows, { onConflict: "chariow_sale_id" });
         if (upsertError) throw upsertError;
-      }
-      try {
-        await notifyChariowSales(store, snapshot.sales);
-      } catch (notificationError) {
-        console.error("chariow sync: sale notification failed", store.id, notificationError instanceof Error ? notificationError.message : "unknown");
       }
       let campaignsMapped = 0;
       try {
