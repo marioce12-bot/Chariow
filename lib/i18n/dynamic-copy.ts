@@ -18,7 +18,7 @@ const rows = [
   ["dynamicExtra.carouselImages", "Carrousel : {count} images (la première est la carte principale).", "Carousel: {count} images (the first is the main card)."],
   ["dynamicExtra.feedbackDetail", "Détail du retour de {author}", "Feedback details from {author}"],
   ["dynamicExtra.spendPeriod", "Tous canaux, {days} derniers jours, convertis en USD.", "All channels, last {days} days, converted to USD."],
-  ["dynamicExtra.latestEvents", "Les 10 derniers événements des {days} derniers jours sur ta boutique Chariow, le plus récent en haut. Clique sur une ligne pour voir le détail.", "The 10 latest events from the last {days} days in your Chariow store, newest first. Select a row for details."],
+  ["dynamicExtra.latestEvents", "Les 10 derniers événements des {days} derniers jours sur ta boutique Chariow, le plus récent en haut. Les ventes sont mises à jour toutes les 3 heures.", "The 10 latest events from the last {days} days in your Chariow store, newest first. Sales are refreshed every 3 hours."],
   ["dynamicExtra.noEvents", "Aucun événement sur les {days} derniers jours.", "No events in the last {days} days."],
   ["dynamicExtra.productCount", "{count} produit{plural} dans {store}.", "{count} product{plural} in {store}."],
   ["dynamicExtra.reconciledSales", "{count} vente(s) rapprochée(s). Une association ne prouve pas que la relance a causé l’achat.", "{count} sale(s) matched. A match does not prove that the follow-up caused the purchase."],

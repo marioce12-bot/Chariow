@@ -8,7 +8,7 @@ export async function POST() {
     const auth = await requireUser();
     if (!auth.user) return auth.response;
     const admin = createAdminClient();
-    const { data: stores, error } = await admin.from("stores").select("id,user_id,chariow_api_key_encrypted").eq("user_id", auth.user.id).eq("platform", "chariow").eq("is_active", true).eq("connection_status", "connected");
+    const { data: stores, error } = await admin.from("stores").select("id,user_id").eq("user_id", auth.user.id).eq("platform", "chariow").eq("is_active", true).eq("connection_status", "connected");
     if (error || !stores) return NextResponse.json({ celebrate: false });
     let count = 0;
     const apiErrors: Array<{ store_id: string; error: string; status: number; missingScopes?: string[]; retryAfterSeconds?: number }> = [];
