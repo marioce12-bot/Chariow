@@ -27,7 +27,9 @@ export async function getCachedChariowAnalytics<T>(args: {
   const work = (async () => {
     for (;;) {
       const generation = generations.get(storeId) ?? 0;
-      if (forceRefresh) {
+      const lastForced = lastForcedLoad.get(storeId) ?? 0;
+      if (forceRefresh && Date.now() - lastForced >= FORCE_REFRESH_MIN_INTERVAL_MS) {
+        lastForcedLoad.set(storeId, Date.now());
         const result = await load();
         if ((generations.get(storeId) ?? 0) !== generation) continue;
         return result;
@@ -40,7 +42,7 @@ export async function getCachedChariowAnalytics<T>(args: {
           return result;
         },
         ["chariow-analytics-v1", userId, storeId, from, to, String(generation)],
-        { revalidate: 120, tags: [tagFor(storeId)] },
+        { revalidate: ANALYTICS_CACHE_SECONDS, tags: [tagFor(storeId)] },
       );
       try {
         return await cached() as T;
@@ -53,6 +55,12 @@ export async function getCachedChariowAnalytics<T>(args: {
   try { return await work; }
   finally { if (inFlight.get(identity) === work) inFlight.delete(identity); }
 }
+
+/** Les chiffres Chariow sont gardés 15 min : Chariow limite chaque clé à 100 requêtes/min et chaque lecture coûte plusieurs requêtes. */
+export const ANALYTICS_CACHE_SECONDS = 900;
+/** Délai minimum entre deux lectures « Actualiser » forcées d'une même boutique (par instance serveur). */
+export const FORCE_REFRESH_MIN_INTERVAL_MS = 5 * 60_000;
+const lastForcedLoad = new Map<string, number>();
 
 export function invalidateChariowAnalytics(storeId: string): void {
   generations.set(storeId, (generations.get(storeId) ?? 0) + 1);

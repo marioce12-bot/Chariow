@@ -435,7 +435,7 @@ export function OverviewHome({
 
       {/* 4. Derniers événements Chariow de la période (réussis / en attente / échoués) */}
       <section className="app-card">
-        <div className="card-head"><div><h2>{tr(t("optionsExtra.text15"), "Latest purchases")}</h2><p className="hint-line" style={{ margin: 0 }}>{tr(t("dynamicExtra.latestEvents", { days: (periodDays) }), `The 10 latest events over the last ${periodDays} days on your Chariow store, most recent first. Sales are refreshed every 3 hours.`)}</p></div></div>
+        <div className="card-head"><div><h2>{tr(t("optionsExtra.text15"), "Latest purchases")}</h2><p className="hint-line" style={{ margin: 0 }}>{tr(t("dynamicExtra.latestEvents", { days: (periodDays) }), `The 10 latest events over the last ${periodDays} days on your Chariow store, most recent first. Sales are refreshed about every 15 minutes.`)}</p></div></div>
         {loading ? (
           <>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>

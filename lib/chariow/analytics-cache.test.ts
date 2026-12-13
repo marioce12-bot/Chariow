@@ -72,3 +72,11 @@ describe("Chariow analytics cache", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("Chariow request budget", () => {
+  it("keeps analytics for 15 minutes and throttles forced refreshes", async () => {
+    const { ANALYTICS_CACHE_SECONDS, FORCE_REFRESH_MIN_INTERVAL_MS } = await import("./analytics-cache");
+    expect(ANALYTICS_CACHE_SECONDS).toBe(900);
+    expect(FORCE_REFRESH_MIN_INTERVAL_MS).toBe(300_000);
+  });
+});
