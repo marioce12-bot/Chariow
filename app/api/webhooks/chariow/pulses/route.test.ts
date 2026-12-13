@@ -54,14 +54,13 @@ describe("Signed Chariow sale webhook", () => {
   it("publishes only trusted minimal data after persisting the sale and invalidating cache", async () => {
     expect((await POST(request())).status).toBe(200);
     expect(m.invalidate).toHaveBeenCalledWith("store-1");
-    expect(m.steps).toEqual(["sale", "notify", "invalidate", "products", "stores", "signal"]);
+    expect(m.steps).toEqual(["sale", "invalidate", "products", "stores", "signal"]);
     expect(m.invalidateProducts).toHaveBeenCalledWith("store-1");
     expect(m.invalidateStoreList).toHaveBeenCalledWith("owner-1");
     expect(m.signals.get("store-1:event-1")).toEqual({ event_id: "event-1", store_id: "store-1", user_id: "owner-1", status: "paid", amount: 42, currency: "EUR", product_id: null, product_name: null, created_at: "2026-11-01T08:00:00.000Z" });
     expect(m.upserts.find(value => value.table === "sales_events").options).toEqual({ onConflict: "store_id,event_id", ignoreDuplicates: true });
     expect(m.events.get("event-1")).toEqual({ event_id: "event-1", store_id: "store-1", user_id: "owner-1", status: "paid", amount: 42, currency: "EUR", product_id: null, product_name: null });
     expect(m.upserts.find(value => value.table === "chariow_sales").row.raw_payload).toEqual({ event_id: "event-1", store_id: "store-1", user_id: "owner-1", status: "paid", amount: 42, currency: "EUR", product_id: null, product_name: null, created_at: "2026-11-01T08:00:00.000Z" });
-    expect(m.notify.mock.calls[0][0].user_id).toBe("owner-1");
     expect(m.filters).toContainEqual(["stores", "is_active", true]);
     expect(m.filters).toContainEqual(["stores", "connection_status", ["connected", "expired"]]);
   });
@@ -133,9 +132,7 @@ describe("Signed Chariow sale webhook", () => {
     expect((await POST(request())).status).toBe(500); expect(m.signalInserts).toBe(0);
     m.signalError = null; expect((await POST(request())).status).toBe(200); expect(m.signalInserts).toBe(1);
   });
-  it("does not emit a signal when notification persistence or cache invalidation fails", async () => {
-    m.notify.mockRejectedValueOnce(new Error("fixture notification failure"));
-    expect((await POST(request())).status).toBe(500); expect(m.signalInserts).toBe(0);
+  it("does not emit a signal when cache invalidation fails", async () => {
     m.invalidate.mockImplementationOnce(() => { throw new Error("fixture cache failure"); });
     expect((await POST(request())).status).toBe(500); expect(m.signalInserts).toBe(0);
   });

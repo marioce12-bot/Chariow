@@ -30,7 +30,6 @@ vi.mock("@/components/dashboard/sections", () => ({
   StoresView: () => createElement("div", { "data-testid": "stores-section" }), SubscriptionView: () => null, Reports: () => null,
 }));
 vi.mock("@/components/dashboard/OverviewHome", () => ({ OverviewHome: () => null }));
-vi.mock("@/components/dashboard/SaleCelebration", () => ({ SaleCelebration: () => null }));
 
 import { Dashboard } from "@/components/Dashboard";
 
