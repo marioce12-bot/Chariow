@@ -1,3 +1,4 @@
+import { studioPausedResponse } from "@/lib/studio/availability-server";
 import { NextResponse, after } from "next/server";
 import { start } from "workflow/api";
 import { requireUser } from "@/lib/auth";
@@ -47,6 +48,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const paused = await studioPausedResponse();
+  if (paused) return paused;
   const { user, response } = await requireUser({ allowUnsubscribed: true });
   if (!user) return response;
 

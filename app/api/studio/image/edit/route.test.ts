@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   signedUrl: vi.fn(),
 }));
 
+vi.mock("@/lib/studio/availability-server", () => ({ studioPausedResponse: async () => null }));
 vi.mock("@/lib/auth", () => ({ requireUser: mocks.requireUser }));
 vi.mock("@/lib/subscription/access", () => ({ requireActiveSubscription: mocks.requireActiveSubscription }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: mocks.adminFrom, rpc: mocks.rpc }) }));

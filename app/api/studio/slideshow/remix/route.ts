@@ -1,3 +1,4 @@
+import { studioPausedResponse } from "@/lib/studio/availability-server";
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/shop/rate-limit";
@@ -5,6 +6,8 @@ import { isPreviewEnabled, remixSlideshow } from "@/lib/studio/slideshow-server"
 export const runtime = "nodejs";
 export const maxDuration = 300;
 export async function POST(request: Request) {
+  const paused = await studioPausedResponse();
+  if (paused) return paused;
  const { user, response } = await requireUser(); if (!user) return response;
  if (!isPreviewEnabled()) return NextResponse.json({ error: "Diaporama indisponible dans cet environnement." }, { status: 404 });
  if (rateLimit(`slideshow-remix:${user.id}`, 10)) return NextResponse.json({ error: "Trop de demandes. Patiente une minute." }, { status: 429 });

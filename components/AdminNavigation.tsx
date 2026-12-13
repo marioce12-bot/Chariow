@@ -18,6 +18,7 @@ import {
   MessageSquareText,
   ShieldCheck,
   Wrench,
+  Sparkles,
 } from "lucide-react";
 
 export type AdminNavigationProps = {
@@ -39,6 +40,7 @@ export const adminNavigationGroups = [
     items: [
       ["integrations", Plug],
       ["maintenance", Wrench],
+      ["studio", Sparkles],
       ["notifications", Bell],
       ["feedback", MessageSquareText],
     ],
@@ -63,6 +65,7 @@ const copy = {
   usage: ["Usage de Vendeo", "Vendeo usage"],
   integrations: ["Connexions & synchros", "Connections & sync"],
   maintenance: ["Maintenance Chariow", "Chariow maintenance"],
+  studio: ["Studio (on/off)", "Studio (on/off)"],
   notifications: ["Notifications", "Notifications"],
   feedback: ["Suggestions & avis", "Suggestions & feedback"],
   subscriptions: ["Abonnements", "Subscriptions"],

@@ -1,3 +1,4 @@
+import { studioPausedResponse } from "@/lib/studio/availability-server";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
@@ -10,6 +11,8 @@ import { buildImageEditInstruction } from "@/lib/studio/image-edit-prompt";
 import { confirmCreditTransition } from "@/lib/studio/credit-rpc";
 
 export async function POST(request: Request) {
+  const paused = await studioPausedResponse();
+  if (paused) return paused;
   const { supabase, user, response } = await requireUser({ allowUnsubscribed: true });
   if (!user) return response;
   const subscriptionBlock = await requireActiveSubscription(user.id);

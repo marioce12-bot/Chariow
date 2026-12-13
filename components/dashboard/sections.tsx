@@ -39,7 +39,8 @@ import { STUDIO_VIDEO_RESOLUTIONS } from "@/lib/studio/creative-workflows";
 import { STUDIO_VIDEO_DURATION } from "@/lib/studio/video-plan";
 import { useI18n } from "@/lib/i18n/i18n";
 import type { StudioCreationMode } from "@/components/dashboard/StudioHomeOnboarding";
-import { STUDIO_FORMATS_PAUSED, studioPausedBadge, studioPausedShort } from "@/lib/studio/availability";
+import { studioPausedBadge, studioPausedShort } from "@/lib/studio/availability";
+import { useStudioPaused } from "@/lib/studio/use-studio-paused";
 import { hasSubscriptionRequiredPayload } from "@/lib/subscription/ui";
 import { MetricHelp, ChannelBadge, SESSION_STORAGE_PROMPT_KEY } from "./shared";
 import { useNavigationCache } from "./NavigationDataCache";
@@ -162,6 +163,7 @@ export function StudioView({ products, creditRechargeRequest = 0, onCreditRechar
   initialHomeMode?: StudioCreationMode | null;
   onHomeModeHandled?: () => void;
 }) {
+  const studioPaused = useStudioPaused();
   const { t, locale } = useI18n();
   const [promptGenerating, setPromptGenerating] = useState(false);
   const [kind, setKind] = useState<"image" | "video">("image");
@@ -260,10 +262,16 @@ export function StudioView({ products, creditRechargeRequest = 0, onCreditRechar
       ...overrides,
     });
   }
+  // Le réglage admin arrive après le premier rendu : rouvre le mode mobile mémorisé dès que le Studio est actif.
+  useEffect(() => {
+    if (studioPaused) return;
+    const saved = readStudioClientSession();
+    if (saved?.activeMode) setMobileStudioMode((mode) => mode ?? saved.activeMode);
+  }, [studioPaused]);
   useEffect(() => {
     const saved = readStudioClientSession();
     if (saved) {
-      setMobileStudioMode(STUDIO_FORMATS_PAUSED ? null : saved.activeMode);
+      setMobileStudioMode(studioPaused ? null : saved.activeMode);
       setKind(saved.kind);
       setStudioTab(saved.studioTab);
       setPrompt(saved.prompt);
@@ -937,7 +945,7 @@ export function StudioView({ products, creditRechargeRequest = 0, onCreditRechar
     }
   };
   const openStudioMode = (mode: "image" | "slideshow" | "video") => {
-    if (STUDIO_FORMATS_PAUSED) return;
+    if (studioPaused) return;
     if (mode === "video") {
       if (window.matchMedia?.("(min-width: 1200px)").matches) setSelectedProduct((current) => current ?? products[0] ?? null);
       setAspectRatio("9:16");
@@ -974,37 +982,37 @@ export function StudioView({ products, creditRechargeRequest = 0, onCreditRechar
         </div>
       <section className="studio-mobile-start" aria-label={locale === "en" ? "Choose a creation format" : "Choisir un format de création"}>
         <div className="studio-mobile-choice-list">
-          <article className={`studio-mobile-choice${STUDIO_FORMATS_PAUSED ? " is-unavailable" : ""}`} aria-disabled={STUDIO_FORMATS_PAUSED} data-studio-format="image">
+          <article className={`studio-mobile-choice${studioPaused ? " is-unavailable" : ""}`} aria-disabled={studioPaused} data-studio-format="image">
             <div className="studio-mobile-choice-preview" data-example-slot="image" aria-hidden="true">
               <img src="/studio-format-previews/image-poster.jpeg" alt="" loading="lazy" decoding="async" />
             </div>
             <div className="studio-mobile-choice-footer">
-              {STUDIO_FORMATS_PAUSED && <span className="studio-paused-badge">{studioPausedBadge(locale === "en")}</span>}
+              {studioPaused && <span className="studio-paused-badge">{studioPausedBadge(locale === "en")}</span>}
               <strong className="studio-mobile-choice-title">Image</strong>
               <p className="studio-mobile-choice-description">{locale === "en" ? "Promotional poster" : "Affiche promotionnelle"}</p>
-              <button type="button" className="studio-mobile-choice-select" disabled={STUDIO_FORMATS_PAUSED} aria-disabled={STUDIO_FORMATS_PAUSED} onClick={() => openStudioMode("image")}>{STUDIO_FORMATS_PAUSED ? studioPausedShort(locale === "en") : locale === "en" ? "Select" : "Sélectionner"}</button>
+              <button type="button" className="studio-mobile-choice-select" disabled={studioPaused} aria-disabled={studioPaused} onClick={() => openStudioMode("image")}>{studioPaused ? studioPausedShort(locale === "en") : locale === "en" ? "Select" : "Sélectionner"}</button>
             </div>
           </article>
-          <article className={`studio-mobile-choice${STUDIO_FORMATS_PAUSED ? " is-unavailable" : ""}`} aria-disabled={STUDIO_FORMATS_PAUSED} data-studio-format="slideshow">
+          <article className={`studio-mobile-choice${studioPaused ? " is-unavailable" : ""}`} aria-disabled={studioPaused} data-studio-format="slideshow">
             <div className="studio-mobile-choice-preview" data-example-slot="slideshow" aria-hidden="true">
               <StudioFormatPreviewVideo src="/studio-format-previews/video-linkedin.mp4" poster="/studio-format-previews/slideshow-poster.webp" />
             </div>
             <div className="studio-mobile-choice-footer">
-              {STUDIO_FORMATS_PAUSED && <span className="studio-paused-badge">{studioPausedBadge(locale === "en")}</span>}
+              {studioPaused && <span className="studio-paused-badge">{studioPausedBadge(locale === "en")}</span>}
               <strong className="studio-mobile-choice-title">{locale === "en" ? "Slideshow" : "Diaporama"}</strong>
               <p className="studio-mobile-choice-description">{locale === "en" ? "A sequence of images with voice-over" : "Une suite d’images avec une voix off"}</p>
-              <button type="button" className="studio-mobile-choice-select" disabled={STUDIO_FORMATS_PAUSED} aria-disabled={STUDIO_FORMATS_PAUSED} onClick={() => openStudioMode("slideshow")}>{STUDIO_FORMATS_PAUSED ? studioPausedShort(locale === "en") : locale === "en" ? "Select" : "Sélectionner"}</button>
+              <button type="button" className="studio-mobile-choice-select" disabled={studioPaused} aria-disabled={studioPaused} onClick={() => openStudioMode("slideshow")}>{studioPaused ? studioPausedShort(locale === "en") : locale === "en" ? "Select" : "Sélectionner"}</button>
             </div>
           </article>
-          <article className={`studio-mobile-choice${STUDIO_FORMATS_PAUSED ? " is-unavailable" : ""}`} aria-disabled={STUDIO_FORMATS_PAUSED} data-studio-format="video">
+          <article className={`studio-mobile-choice${studioPaused ? " is-unavailable" : ""}`} aria-disabled={studioPaused} data-studio-format="video">
             <div className="studio-mobile-choice-preview" data-example-slot="video" aria-hidden="true">
               <StudioFormatPreviewVideo src="/studio-format-previews/slideshow-lonae.mp4" poster="/studio-format-previews/video-poster.webp" />
             </div>
             <div className="studio-mobile-choice-footer">
-              {STUDIO_FORMATS_PAUSED && <span className="studio-paused-badge">{studioPausedBadge(locale === "en")}</span>}
+              {studioPaused && <span className="studio-paused-badge">{studioPausedBadge(locale === "en")}</span>}
               <strong className="studio-mobile-choice-title">{locale === "en" ? "Video" : "Vidéo"}</strong>
               <p className="studio-mobile-choice-description">{locale === "en" ? "A short promotional video" : "Une courte vidéo publicitaire"}</p>
-              <button type="button" className="studio-mobile-choice-select" disabled={STUDIO_FORMATS_PAUSED} aria-disabled={STUDIO_FORMATS_PAUSED} onClick={() => openStudioMode("video")}>{STUDIO_FORMATS_PAUSED ? studioPausedShort(locale === "en") : locale === "en" ? "Select" : "Sélectionner"}</button>
+              <button type="button" className="studio-mobile-choice-select" disabled={studioPaused} aria-disabled={studioPaused} onClick={() => openStudioMode("video")}>{studioPaused ? studioPausedShort(locale === "en") : locale === "en" ? "Select" : "Sélectionner"}</button>
             </div>
           </article>
         </div>
@@ -1018,9 +1026,9 @@ export function StudioView({ products, creditRechargeRequest = 0, onCreditRechar
       </div>
 
       <div className="studio-tabs" role="tablist" aria-label={t("sweep2.text205")}>
-        <button type="button" role="tab" disabled={STUDIO_FORMATS_PAUSED} title={STUDIO_FORMATS_PAUSED ? studioPausedBadge(locale === "en") : undefined} id="studio-photo-tab" aria-controls="studio-photo-panel" aria-selected={studioTab === "photo" && kind === "image"} className={studioTab === "photo" && kind === "image" ? "active" : ""} onClick={() => { studioTabTouchedRef.current = true; setStudioTab("photo"); setKind("image"); }}><ImageIcon size={17} /> Photo</button>
-        <button type="button" role="tab" disabled={STUDIO_FORMATS_PAUSED} title={STUDIO_FORMATS_PAUSED ? studioPausedBadge(locale === "en") : undefined} id="studio-slideshow-tab" aria-controls="studio-slideshow-panel" aria-selected={studioTab === "slideshow"} className={studioTab === "slideshow" ? "active" : ""} onClick={() => { studioTabTouchedRef.current = true; setStudioTab("slideshow"); }}><ImageIcon size={17} /> {locale === "en" ? "Slideshow" : "Diaporama"}</button>
-        <button type="button" role="tab" disabled={STUDIO_FORMATS_PAUSED} title={STUDIO_FORMATS_PAUSED ? studioPausedBadge(locale === "en") : undefined} id="studio-video-tab" aria-controls="studio-photo-panel" aria-selected={studioTab === "photo" && kind === "video"} className={studioTab === "photo" && kind === "video" ? "active" : ""} onClick={() => { studioTabTouchedRef.current = true; if (kind !== "video") { setPrompt(""); lastGeneratedPromptRef.current = null; preparedUgcRef.current = null; setPromptGenerationFailed(false); setAspectRatio("9:16"); } setStudioTab("photo"); setKind("video"); setError(""); }}><Video size={17} /> {t("studio.video")}</button>
+        <button type="button" role="tab" disabled={studioPaused} title={studioPaused ? studioPausedBadge(locale === "en") : undefined} id="studio-photo-tab" aria-controls="studio-photo-panel" aria-selected={studioTab === "photo" && kind === "image"} className={studioTab === "photo" && kind === "image" ? "active" : ""} onClick={() => { studioTabTouchedRef.current = true; setStudioTab("photo"); setKind("image"); }}><ImageIcon size={17} /> Photo</button>
+        <button type="button" role="tab" disabled={studioPaused} title={studioPaused ? studioPausedBadge(locale === "en") : undefined} id="studio-slideshow-tab" aria-controls="studio-slideshow-panel" aria-selected={studioTab === "slideshow"} className={studioTab === "slideshow" ? "active" : ""} onClick={() => { studioTabTouchedRef.current = true; setStudioTab("slideshow"); }}><ImageIcon size={17} /> {locale === "en" ? "Slideshow" : "Diaporama"}</button>
+        <button type="button" role="tab" disabled={studioPaused} title={studioPaused ? studioPausedBadge(locale === "en") : undefined} id="studio-video-tab" aria-controls="studio-photo-panel" aria-selected={studioTab === "photo" && kind === "video"} className={studioTab === "photo" && kind === "video" ? "active" : ""} onClick={() => { studioTabTouchedRef.current = true; if (kind !== "video") { setPrompt(""); lastGeneratedPromptRef.current = null; preparedUgcRef.current = null; setPromptGenerationFailed(false); setAspectRatio("9:16"); } setStudioTab("photo"); setKind("video"); setError(""); }}><Video size={17} /> {t("studio.video")}</button>
       </div>
       <section className="studio-product-picker"><div className="studio-product-heading"><span className="eyebrow">{t("studio.product")}</span>{products.length > 6 ? <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder={t("studio.search")} /> : null}</div>{products.length ? <div className="studio-product-list"><button type="button" className={!selectedProduct ? "selected" : ""} onClick={() => selectProduct(null)}><Package size={18} /><span>{t("studio.noProduct")}</span></button>{products.filter((product) => !productSearch || product.name.toLowerCase().includes(productSearch.toLowerCase())).map((product) => <button type="button" key={product.id} className={selectedProduct?.id === product.id ? "selected" : ""} onClick={() => selectProduct(product)}>{product.image ? <img src={product.image} alt="" /> : <Package size={18} />}<span>{product.name}</span><small>{product.price ? `${product.price} ${product.currency ?? ""}` : ""}</small></button>)}</div> : <small>{t("studio.noProductText")}</small>}{selectedProduct ? <div className="studio-product-chip">{t("studio.selected")} {selectedProduct.name} <button type="button" onClick={() => selectProduct(null)} aria-label={t("sweep3.text206")}>×</button>{selectedProduct.image ? <em>{kind === "video" ? t("studio.coverRef") : t("studio.imageReferenceNote")}</em> : null}</div> : null}</section>
       <div id="studio-slideshow-panel" ref={slideshowPanelRef} tabIndex={-1} role="tabpanel" aria-labelledby="studio-slideshow-tab" hidden={studioTab !== "slideshow"}>

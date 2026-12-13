@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { STUDIO_FORMATS_PAUSED, studioPausedBadge, studioPausedShort } from "@/lib/studio/availability";
+import { studioPausedBadge, studioPausedShort } from "@/lib/studio/availability";
+import { useStudioPaused } from "@/lib/studio/use-studio-paused";
 
 export type StudioCreationMode = "image" | "slideshow" | "video";
 
@@ -13,6 +14,7 @@ type StudioHomeOnboardingProps = {
 };
 
 export function StudioHomeOnboarding({ open, locale, onClose, onSelectMode }: StudioHomeOnboardingProps) {
+  const studioPaused = useStudioPaused();
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -90,46 +92,46 @@ export function StudioHomeOnboarding({ open, locale, onClose, onSelectMode }: St
         </header>
 
         <div className="studio-mobile-choice-list studio-home-onboarding-list">
-          <article className={`studio-mobile-choice${STUDIO_FORMATS_PAUSED ? " is-unavailable" : ""}`} aria-disabled={STUDIO_FORMATS_PAUSED} data-studio-format="image">
+          <article className={`studio-mobile-choice${studioPaused ? " is-unavailable" : ""}`} aria-disabled={studioPaused} data-studio-format="image">
             <div className="studio-mobile-choice-preview" data-example-slot="image" aria-hidden="true">
               <img src="/studio-format-previews/image-poster.jpeg" alt="" loading="lazy" decoding="async" />
             </div>
             <div className="studio-mobile-choice-footer">
-              {STUDIO_FORMATS_PAUSED && <span className="studio-paused-badge">{studioPausedBadge(isEnglish)}</span>}
+              {studioPaused && <span className="studio-paused-badge">{studioPausedBadge(isEnglish)}</span>}
               <strong className="studio-mobile-choice-title">Image</strong>
               <p className="studio-mobile-choice-description">{isEnglish ? "Promotional poster" : "Affiche promotionnelle"}</p>
-              <button type="button" className="studio-mobile-choice-select" disabled={STUDIO_FORMATS_PAUSED} aria-disabled={STUDIO_FORMATS_PAUSED} onClick={() => onSelectMode("image")}>
-                {STUDIO_FORMATS_PAUSED ? studioPausedShort(isEnglish) : isEnglish ? "Select" : "Sélectionner"}
+              <button type="button" className="studio-mobile-choice-select" disabled={studioPaused} aria-disabled={studioPaused} onClick={() => onSelectMode("image")}>
+                {studioPaused ? studioPausedShort(isEnglish) : isEnglish ? "Select" : "Sélectionner"}
               </button>
             </div>
           </article>
 
-          <article className={`studio-mobile-choice${STUDIO_FORMATS_PAUSED ? " is-unavailable" : ""}`} aria-disabled={STUDIO_FORMATS_PAUSED} data-studio-format="slideshow">
+          <article className={`studio-mobile-choice${studioPaused ? " is-unavailable" : ""}`} aria-disabled={studioPaused} data-studio-format="slideshow">
             <div className="studio-mobile-choice-preview" data-example-slot="slideshow" aria-hidden="true">
               <img src="/studio-format-previews/slideshow-poster.webp" alt="" loading="lazy" decoding="async" />
             </div>
             <div className="studio-mobile-choice-footer">
-              {STUDIO_FORMATS_PAUSED && <span className="studio-paused-badge">{studioPausedBadge(isEnglish)}</span>}
+              {studioPaused && <span className="studio-paused-badge">{studioPausedBadge(isEnglish)}</span>}
               <strong className="studio-mobile-choice-title">{isEnglish ? "Slideshow" : "Diaporama"}</strong>
               <p className="studio-mobile-choice-description">
                 {isEnglish ? "A sequence of images with voice-over" : "Une suite d’images avec une voix off"}
               </p>
-              <button type="button" className="studio-mobile-choice-select" disabled={STUDIO_FORMATS_PAUSED} aria-disabled={STUDIO_FORMATS_PAUSED} onClick={() => onSelectMode("slideshow")}>
-                {STUDIO_FORMATS_PAUSED ? studioPausedShort(isEnglish) : isEnglish ? "Select" : "Sélectionner"}
+              <button type="button" className="studio-mobile-choice-select" disabled={studioPaused} aria-disabled={studioPaused} onClick={() => onSelectMode("slideshow")}>
+                {studioPaused ? studioPausedShort(isEnglish) : isEnglish ? "Select" : "Sélectionner"}
               </button>
             </div>
           </article>
 
-          <article className={`studio-mobile-choice${STUDIO_FORMATS_PAUSED ? " is-unavailable" : ""}`} aria-disabled={STUDIO_FORMATS_PAUSED} data-studio-format="video">
+          <article className={`studio-mobile-choice${studioPaused ? " is-unavailable" : ""}`} aria-disabled={studioPaused} data-studio-format="video">
             <div className="studio-mobile-choice-preview" data-example-slot="video" aria-hidden="true">
               <img src="/studio-format-previews/video-poster.webp" alt="" loading="lazy" decoding="async" />
             </div>
             <div className="studio-mobile-choice-footer">
-              {STUDIO_FORMATS_PAUSED && <span className="studio-paused-badge">{studioPausedBadge(isEnglish)}</span>}
+              {studioPaused && <span className="studio-paused-badge">{studioPausedBadge(isEnglish)}</span>}
               <strong className="studio-mobile-choice-title">{isEnglish ? "Video" : "Vidéo"}</strong>
               <p className="studio-mobile-choice-description">{isEnglish ? "A short promotional video" : "Une courte vidéo publicitaire"}</p>
-              <button type="button" className="studio-mobile-choice-select" disabled={STUDIO_FORMATS_PAUSED} aria-disabled={STUDIO_FORMATS_PAUSED} onClick={() => onSelectMode("video")}>
-                {STUDIO_FORMATS_PAUSED ? studioPausedShort(isEnglish) : isEnglish ? "Select" : "Sélectionner"}
+              <button type="button" className="studio-mobile-choice-select" disabled={studioPaused} aria-disabled={studioPaused} onClick={() => onSelectMode("video")}>
+                {studioPaused ? studioPausedShort(isEnglish) : isEnglish ? "Select" : "Sélectionner"}
               </button>
             </div>
           </article>
