@@ -148,7 +148,7 @@ export function Step1Product({ state, patch, onNext }: StepProps) {
               disabled={!catalogReady || loading}
               onClick={() => {
                 const next = wizardStateForProductSelection(state, product);
-                patch({ product: next.product, destinationUrl: next.destinationUrl });
+                patch(next);
               }}
               className={`rounded-xl border p-2 text-left transition ${
                 selected ? "border-[#6366F1] ring-2 ring-[#6366F1]/30" : "border-gray-100"
