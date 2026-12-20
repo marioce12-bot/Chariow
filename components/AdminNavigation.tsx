@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Wrench,
   Sparkles,
+  Snowflake,
 } from "lucide-react";
 
 export type AdminNavigationProps = {
@@ -41,6 +42,7 @@ export const adminNavigationGroups = [
       ["integrations", Plug],
       ["maintenance", Wrench],
       ["studio", Sparkles],
+      ["holiday", Snowflake],
       ["notifications", Bell],
       ["feedback", MessageSquareText],
     ],
@@ -66,6 +68,7 @@ const copy = {
   integrations: ["Connexions & synchros", "Connections & sync"],
   maintenance: ["Maintenance Chariow", "Chariow maintenance"],
   studio: ["Studio (on/off)", "Studio (on/off)"],
+  holiday: ["Thème de Noël", "Christmas theme"],
   notifications: ["Notifications", "Notifications"],
   feedback: ["Suggestions & avis", "Suggestions & feedback"],
   subscriptions: ["Abonnements", "Subscriptions"],

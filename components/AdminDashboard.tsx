@@ -47,6 +47,7 @@ import { AdminRevenue } from "./AdminRevenue";
 import { AdminReferralsSection } from "./AdminReferralsSection";
 import { AdminMaintenanceNotice } from "./AdminMaintenanceNotice";
 import { AdminStudioToggle } from "./AdminStudioToggle";
+import { AdminHolidayToggle } from "./AdminHolidayToggle";
 
 export function AdminDashboard() {
   const { locale, setLocale } = useI18n();
@@ -350,7 +351,7 @@ export function AdminDashboard() {
             </button>
           </div>
         )}
-        {active === "maintenance" ? <AdminMaintenanceNotice /> : active === "studio" ? <AdminStudioToggle /> : !data ? (
+        {active === "maintenance" ? <AdminMaintenanceNotice /> : active === "studio" ? <AdminStudioToggle /> : active === "holiday" ? <AdminHolidayToggle /> : !data ? (
           <div className="owner-empty-state" role="status">
             {loading ? (
               <>

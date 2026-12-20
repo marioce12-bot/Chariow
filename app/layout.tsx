@@ -3,8 +3,10 @@ import "./globals.css";
 import "./sale-modal.css";
 import "./page-headings.css";
 import "./mobile-nav.css";
+import "./holiday-theme.css";
 import { PwaRegister } from "./PwaRegister";
 import { MobilePwaInstall } from "./MobilePwaInstall";
+import { HolidayTheme } from "@/components/HolidayTheme";
 import { MetaRegistrationTracker } from "@/components/MetaRegistrationTracker";
 import { CookieConsentManager } from "@/components/legal/CookieConsentManager";
 import { I18nProvider } from "@/lib/i18n/i18n";
@@ -51,6 +53,9 @@ export const viewport: Viewport = {
 // Thème clair unique, y compris pour les anciens choix sombres persistés.
 const themeInitScript = `(function(){document.documentElement.dataset.theme="light";try{localStorage.setItem("vendeo-theme","light")}catch(e){}})()`;
 
+// Applique tout de suite le thème de Noël mémorisé (évite un flash avant la lecture du réglage admin).
+const holidayInitScript = `(function(){try{if(localStorage.getItem("vendeo-holiday")==="1")document.documentElement.setAttribute("data-holiday","christmas")}catch(e){}})()`;
+
 // Applique la langue persistée (ou celle du navigateur) avant le premier rendu.
 const langInitScript = `(function(){try{var l=localStorage.getItem("vendeo-lang");if(l!=="fr"&&l!=="en"){var m=document.cookie.match(/(?:^|; )vendeo-lang=(fr|en)(?:;|$)/);l=m?m[1]:((navigator.language||"").toLowerCase().indexOf("en")===0?"en":"fr")}document.documentElement.lang=l}catch(e){}})()`;
 
@@ -60,7 +65,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script dangerouslySetInnerHTML={{ __html: langInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: holidayInitScript }} />
         <PwaRegister />
+        <HolidayTheme />
         <I18nProvider>
           <MobilePwaInstall />
           <CookieConsentManager />
