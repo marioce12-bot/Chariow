@@ -14,7 +14,7 @@ html[data-holiday="christmas"] .app-shell { background: #fbf1f2; }
 
 /* Guirlande lumineuse en haut de l'écran */
 html[data-holiday="christmas"] body::before {
-  content: ""; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 56; pointer-events: none;
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: 14px; z-index: 1100; pointer-events: none;
   background:
     radial-gradient(circle at 12px 5px, #c8102e 0 3.2px, transparent 3.6px),
     radial-gradient(circle at 36px 5px, #ffffff 0 3.2px, transparent 3.6px),
@@ -29,8 +29,9 @@ html[data-holiday="christmas"] body::before {
 /* Bonnet de Père Noël sur le logo */
 html[data-holiday="christmas"] .brand { position: relative; }
 html[data-holiday="christmas"] .brand::after {
-  content: ""; position: absolute; top: -13px; left: -7px; width: 30px; height: 26px; pointer-events: none; transform: rotate(-14deg);
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 52'><path d='M6 40C8 18 22 4 42 6c8 1 12 6 10 12-3-3-9-3-15-1C24 21 16 30 14 42z' fill='%23c8102e'/><path d='M4 38c6-4 38-4 52 2 1 5-2 9-6 10-14-5-34-6-46-2-3-3-3-7 0-10z' fill='%23ffffff' stroke='%23e8dede' stroke-width='1.5'/><circle cx='50' cy='13' r='7' fill='%23ffffff' stroke='%23e8dede' stroke-width='1.5'/></svg>") center / contain no-repeat;
+  content: ""; position: absolute; top: -17px; left: -10px; width: 44px; height: 38px; pointer-events: none; transform: rotate(-16deg);
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56'><path d='M8 40C9 20 20 8 36 8c9 0 16 5 20 14-6-4-12-4-17 0-8 6-12 12-14 18z' fill='%23d4112f'/><path d='M8 40C9 20 20 8 36 8c-9 6-16 18-18 32z' fill='%23a50d25' opacity='.45'/><rect x='3' y='36' width='38' height='13' rx='6.5' fill='%23ffffff' stroke='%23e6d6d8' stroke-width='1.2'/><circle cx='56' cy='22' r='7' fill='%23ffffff' stroke='%23e6d6d8' stroke-width='1.2'/></svg>") center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(80, 0, 10, .25));
 }
 
 /* Boutons et éléments d'accent en rouge */
@@ -46,3 +47,10 @@ html[data-holiday="christmas"] .app-card { border-color: #f1d9dc; }
 /* Ne jamais gêner la lecture : pas de flocons à l'impression ni en mouvement réduit */
 @media (prefers-reduced-motion: reduce) { html[data-holiday] .holiday-snow { display: none; } }
 @media print { html[data-holiday] .holiday-snow, html[data-holiday="christmas"] body::before, html[data-holiday="christmas"] .brand::after { display: none; } }
+
+/* Icônes et onglets actifs de la navigation en rouge (au lieu du bleu) */
+html[data-holiday="christmas"] .dashboard-platform .mobile-nav .nav-btn.active { color: var(--holiday-red); }
+html[data-holiday="christmas"] .dashboard-platform .mobile-nav .nav-btn-assistant.active svg { border-color: rgba(200, 16, 46, .28); color: var(--holiday-red); }
+html[data-holiday="christmas"] .dashboard-platform .dashboard-primary-navigation .side-link[aria-current="page"],
+html[data-holiday="christmas"] .dashboard-platform .dashboard-header-link[aria-current="page"] { background: #ffe9ec; border-color: #f6ccd2; color: var(--holiday-red); }
+html[data-holiday="christmas"] .eyebrow, html[data-holiday="christmas"] .dashboard-home .eyebrow { color: var(--holiday-red); }

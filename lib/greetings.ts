@@ -140,13 +140,35 @@ const QUOTES: Record<Locale, string[]> = {
   ],
 };
 
+// Salutations de Noël (thème de Noël actif) : remplacent les salutations habituelles.
+const HOLIDAY_GREETINGS: Record<Locale, string[]> = {
+  fr: [
+    "Ho ho ho {name} ! 🎅",
+    "Joyeux Noël {name} ! 🎄",
+    "Hohoho {name}, bon Noël ! 🎁",
+    "Bonne fête de Noël {name} ! ✨",
+    "Joyeux Noël {name}, que cette fête t’apporte plein de ventes ! 🎄",
+    "Ho ho ho, bonne journée de Noël {name} ! 🎅",
+    "Le Père Noël te souhaite de belles ventes, {name} ! 🎁",
+  ],
+  en: [
+    "Ho ho ho {name}! 🎅",
+    "Merry Christmas {name}! 🎄",
+    "Hohoho {name}, happy holidays! 🎁",
+    "Happy Christmas {name}! ✨",
+    "Merry Christmas {name}, may this season bring you plenty of sales! 🎄",
+    "Ho ho ho, have a wonderful Christmas day {name}! 🎅",
+    "Santa wishes you great sales, {name}! 🎁",
+  ],
+};
+
 // Nombre de jours écoulés depuis l'epoch, en date locale (change à minuit chez l'utilisateur).
 function dayNumber(date: Date): number {
   return Math.floor((date.getTime() - date.getTimezoneOffset() * 60000) / 86400000);
 }
 
-export function getGreeting(name: string, locale: Locale, date: Date): string {
-  const options = GREETINGS[locale][getPeriod(date)];
+export function getGreeting(name: string, locale: Locale, date: Date, holiday = false): string {
+  const options = holiday ? HOLIDAY_GREETINGS[locale] : GREETINGS[locale][getPeriod(date)];
   const template = options[dayNumber(date) % options.length];
   return template.replace("{name}", name).replace("  ", " ");
 }
