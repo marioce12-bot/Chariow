@@ -516,3 +516,9 @@
     max-width: 45%;
   }
 }
+
+.meta-action-spinner { animation: meta-action-spin 0.9s linear infinite; flex: none; }
+@keyframes meta-action-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .meta-action-spinner { animation-duration: 2.4s; } }
+.meta-action-confirm-submit { align-items: center; display: inline-flex; gap: 8px; justify-content: center; }
+.meta-action-confirm-wait { color: #475569; font-size: 13px; line-height: 1.5; margin: 12px 0 0; text-align: center; }

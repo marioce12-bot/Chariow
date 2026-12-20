@@ -246,6 +246,31 @@ describe("AdCampaignsList lifecycle UI", () => {
     expect(JSON.parse(String(confirmedActionCalls[1][1].body))).toMatchObject({ action: "pause", token: "mock-confirmation", confirmed: true });
     expect(confirmation).not.toHaveBeenCalled();
   });
+  it("shows a spinner and « Veuillez patienter… » while Meta applies a pause", async () => {
+    backendCampaigns = fixtures.map((item) => item.id === "active"
+      ? { ...item, external_campaign_id: "meta-campaign", external_adset_id: "meta-adset", external_ad_id: "meta-ad", meta_ad_account_id: "meta-account" }
+      : item);
+    let finishExecute: (value: unknown) => void = () => {};
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/chat/campaign-actions") {
+        const body = JSON.parse(String(init?.body));
+        return body.phase === "prepare"
+          ? { ok: true, json: async () => ({ token: "t", preview: { name: "Active Meta", platform: "meta", action: "pause", currentStatus: "ACTIVE", warning: "" } }) }
+          : new Promise((resolve) => { finishExecute = resolve; });
+      }
+      return url === "/api/subscription" ? { ok: true, json: async () => ({ subscription: { plan: "starter" } }) } : { ok: true, json: async () => ({ campaigns: backendCampaigns }) };
+    });
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="Actualiser"]')!.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { container.querySelector<HTMLElement>(".ad-campaign-row")!.click(); });
+    await act(async () => { document.body.querySelector<HTMLButtonElement>(".ad-campaign-detail .ad-campaign-modal-actions button")!.click(); await new Promise((resolve) => setTimeout(resolve, 0)); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { document.body.querySelector<HTMLButtonElement>(".meta-action-confirm-submit")!.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const submit = document.body.querySelector<HTMLButtonElement>(".meta-action-confirm-submit")!;
+    expect(submit.textContent).toContain("Veuillez patienter…");
+    expect(submit.disabled).toBe(true);
+    expect(submit.querySelector(".meta-action-spinner")).not.toBeNull();
+    expect(document.body.querySelector(".meta-action-confirm-wait")?.textContent).toContain("Veuillez patienter");
+    await act(async () => { finishExecute({ ok: true, json: async () => ({ campaign: { id: "active", status: "paused" } }) }); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  });
   it("does not execute the Meta action when the confirmation is declined", async () => {
     backendCampaigns = fixtures.map((item) => item.id === "active"
       ? { ...item, external_campaign_id: "meta-campaign", external_adset_id: "meta-adset", external_ad_id: "meta-ad", meta_ad_account_id: "meta-account" }
