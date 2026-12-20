@@ -1,0 +1,48 @@
+/* Thème de Noël : rouge et blanc, guirlande, bonnet de Père Noël, flocons discrets. Actif via html[data-holiday]. */
+.holiday-snow { display: none; }
+html[data-holiday] .holiday-snow { display: block; pointer-events: none; position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 55; }
+
+html[data-holiday="christmas"] {
+  --green: #b3122f;
+  --lime: #ffe3e6;
+  --holiday-red: #c8102e;
+  --holiday-red-dark: #9d0d25;
+  --holiday-snow: #fff7f7;
+}
+html[data-holiday="christmas"] body { background: var(--holiday-snow); }
+html[data-holiday="christmas"] .app-shell { background: #fbf1f2; }
+
+/* Guirlande lumineuse en haut de l'écran */
+html[data-holiday="christmas"] body::before {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 56; pointer-events: none;
+  background:
+    radial-gradient(circle at 12px 5px, #c8102e 0 3.2px, transparent 3.6px),
+    radial-gradient(circle at 36px 5px, #ffffff 0 3.2px, transparent 3.6px),
+    radial-gradient(circle at 60px 5px, #1f8a4c 0 3.2px, transparent 3.6px),
+    radial-gradient(circle at 84px 5px, #f4c542 0 3.2px, transparent 3.6px),
+    linear-gradient(#c8102e 0 2px, transparent 2px);
+  background-size: 96px 12px, 96px 12px, 96px 12px, 96px 12px, 100% 12px;
+  background-repeat: repeat-x;
+  filter: drop-shadow(0 1px 1px rgba(80, 0, 10, .18));
+}
+
+/* Bonnet de Père Noël sur le logo */
+html[data-holiday="christmas"] .brand { position: relative; }
+html[data-holiday="christmas"] .brand::after {
+  content: ""; position: absolute; top: -13px; left: -7px; width: 30px; height: 26px; pointer-events: none; transform: rotate(-14deg);
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 52'><path d='M6 40C8 18 22 4 42 6c8 1 12 6 10 12-3-3-9-3-15-1C24 21 16 30 14 42z' fill='%23c8102e'/><path d='M4 38c6-4 38-4 52 2 1 5-2 9-6 10-14-5-34-6-46-2-3-3-3-7 0-10z' fill='%23ffffff' stroke='%23e8dede' stroke-width='1.5'/><circle cx='50' cy='13' r='7' fill='%23ffffff' stroke='%23e8dede' stroke-width='1.5'/></svg>") center / contain no-repeat;
+}
+
+/* Boutons et éléments d'accent en rouge */
+html[data-holiday="christmas"] .btn-dark { background: var(--holiday-red); box-shadow: 0 8px 18px rgba(200, 16, 46, .22); }
+html[data-holiday="christmas"] .btn-dark:hover { background: var(--holiday-red-dark); }
+html[data-holiday="christmas"] .btn-lime { background: #ffe3e6; color: var(--holiday-red-dark); }
+html[data-holiday="christmas"] .side-link[aria-current="page"],
+html[data-holiday="christmas"] .dashboard-header-link[aria-current="page"] { background: #ffe9ec; color: var(--holiday-red-dark); }
+html[data-holiday="christmas"] .eyebrow { color: var(--holiday-red); }
+html[data-holiday="christmas"] :focus-visible { outline-color: var(--holiday-red); }
+html[data-holiday="christmas"] .app-card { border-color: #f1d9dc; }
+
+/* Ne jamais gêner la lecture : pas de flocons à l'impression ni en mouvement réduit */
+@media (prefers-reduced-motion: reduce) { html[data-holiday] .holiday-snow { display: none; } }
+@media print { html[data-holiday] .holiday-snow, html[data-holiday="christmas"] body::before, html[data-holiday="christmas"] .brand::after { display: none; } }
