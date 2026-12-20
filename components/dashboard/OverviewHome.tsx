@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, BookOpen, CheckCircle2, Clock, Gift, Lightbulb, Megaphone, MessageSquare, Package, Sparkles, X, XCircle } from "lucide-react";
 import { formatMoney, formatMoneyInUSD } from "@/lib/format";
 import { getGreeting } from "@/lib/greetings";
+import { useHolidayActive } from "@/components/HolidayTheme";
 import type { ReactNode } from "react";
 import { DailyMotivationalQuote } from "./DailyMotivationalQuote";
 import { useI18n } from "@/lib/i18n/i18n";
@@ -275,7 +276,8 @@ export function OverviewHome({
   // Chiffres de la période : skeleton tant que les données ou les campagnes ne sont pas là.
   const statsLoading = loading || periodLoading;
 
-  const greeting = userFirstName ? getGreeting(userFirstName, en ? "en" : "fr", now) : null;
+  const holidayActive = useHolidayActive();
+  const greeting = userFirstName ? getGreeting(userFirstName, en ? "en" : "fr", now, holidayActive) : null;
 
   // Transactions Chariow : on part de la liste NON filtrée par période (le snapshot initial, sans dates),
   // puis on filtre nous-mêmes sur la période choisie (7 / 30 / 90 jours) ci-dessous. Ainsi la liste

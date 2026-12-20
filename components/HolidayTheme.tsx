@@ -1,13 +1,27 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "vendeo-holiday";
+const CHANGE_EVENT = "vendeo-holiday-change";
+
+/** Vrai quand le thème de Noël est actif (réglage admin) : permet d'adapter les textes. */
+export function useHolidayActive(): boolean {
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    const sync = () => setActive(document.documentElement.hasAttribute("data-holiday"));
+    sync();
+    window.addEventListener(CHANGE_EVENT, sync);
+    return () => window.removeEventListener(CHANGE_EVENT, sync);
+  }, []);
+  return active;
+}
 
 function setEnabled(enabled: boolean) {
   document.documentElement.toggleAttribute("data-holiday", enabled);
   if (enabled) document.documentElement.setAttribute("data-holiday", "christmas");
   try { localStorage.setItem(STORAGE_KEY, enabled ? "1" : "0"); } catch { /* stockage facultatif */ }
+  window.dispatchEvent(new window.Event(CHANGE_EVENT));
 }
 
 type Flake = { x: number; y: number; r: number; speed: number; drift: number; phase: number; alpha: number };
