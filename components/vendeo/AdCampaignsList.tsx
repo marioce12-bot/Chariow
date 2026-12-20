@@ -4,7 +4,7 @@ import "./ad-campaigns-list.css";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CopyPlus, Info, PauseCircle, PlayCircle, RefreshCw, Trash2, X } from "lucide-react";
+import { CopyPlus, Info, Loader2, PauseCircle, PlayCircle, RefreshCw, Trash2, X } from "lucide-react";
 import { ResumeCampaignModal } from "./wizard/ResumeCampaignModal";
 import { LaunchAdWizard } from "./wizard/LaunchAdWizard";
 import { VariantPackWizard } from "./AdVariantPackWizard";
@@ -355,7 +355,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
       if (metaActionBusy) return;
       setMetaActionBusy(pending.campaignId);
       setMetaActionError(null);
-      setPendingMetaConfirmation(null);
+      // La fenêtre reste ouverte (bouton « Veuillez patienter… ») jusqu'à la réponse de Meta.
       try {
         const response = await fetch("/api/chat/campaign-actions", {
           method: "POST",
@@ -374,6 +374,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
         setMetaActionError(locale === "en" ? "The result could not be verified. Check the campaign in Meta before retrying." : "Le résultat n’a pas pu être vérifié. Vérifie la campagne dans Meta avant de réessayer.");
       } finally {
         setMetaActionBusy(null);
+        setPendingMetaConfirmation(null);
       }
       return;
     }
@@ -381,7 +382,6 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
     const busyKey = `${pending.packId}:${pending.action}:${pending.adIndex ?? ""}`;
     setPackActionBusy(busyKey);
     setPackActionError(null);
-    setPendingMetaConfirmation(null);
     const endpoint = `/api/ad-variant-packs/${encodeURIComponent(pending.packId)}/actions`;
     const actionBody = { action: pending.action, ...(pending.adIndex !== undefined ? { adIndex: pending.adIndex } : {}) };
     try {
@@ -397,6 +397,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
       setPackActionError(en ? "The result is ambiguous. Check the affected Meta objects before retrying; Vendeo did not repeat the action." : "Le résultat est ambigu. Vérifie les objets concernés dans Meta avant de réessayer ; Vendeo n’a pas répété l’action.");
     } finally {
       setPackActionBusy(null);
+      setPendingMetaConfirmation(null);
     }
   }, [en, load, locale, metaActionBusy, navigationCache, packActionBusy, pendingMetaConfirmation]);
   const openPackDuplicate = useCallback(async (pack: AdVariantPackSummary) => {
@@ -578,7 +579,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
                   </button>
                   {canResume ? (
                     <button type="button" className="btn btn-dark" disabled={metaActionBusy === c.id} onClick={(event) => { event.stopPropagation(); if (getMetaControlAction(c) === "activate") { metaActionTriggerRef.current = event.currentTarget; void runMetaAction(c, "activate"); } else setResuming(c); }}>
-                      <PlayCircle size={14} /> {c.status === "paused" || c.status === "autopilot_paused" ? t("adsExtra.resume") : t("campaigns.launch")}
+                      {metaActionBusy === c.id ? <WaitLabel en={en} /> : <><PlayCircle size={14} /> {c.status === "paused" || c.status === "autopilot_paused" ? t("adsExtra.resume") : t("campaigns.launch")}</>}
                     </button>
                    ) : null}
                 </div>
@@ -612,7 +613,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
                   return <div key={variant.id} className="ad-variant-pack-variant" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                     {media[0] ? variant.format === "video" ? <video src={media[0]} muted playsInline preload="metadata" aria-label={`${en ? "Preview" : "Aperçu"} — ${variant.angle}`} /> : <img src={media[0]} alt={`${en ? "Creative" : "Visuel"} — ${variant.angle}`} loading="lazy" /> : <span className="ad-variant-pack-no-media">{en ? "No preview" : "Sans visuel"}</span>}
                     <span className="ad-variant-pack-variant-copy"><strong>{variant.angle || (en ? `Variant ${index + 1}` : `Variante ${index + 1}`)}</strong><small>{format}{media.length > 1 ? ` · ${media.length} images` : ""}{adStatus ? ` · ${statusLabels[adStatus] ?? STATUS_META[adStatus]?.label ?? adStatus}` : ""}</small></span>
-                    {adAction ? <button type="button" className="btn btn-ghost" disabled={packBusy} aria-label={`${adActionLabel} — ${variant.angle || index + 1}`} onClick={(event) => { metaActionTriggerRef.current = event.currentTarget; void runPackAction(pack, adAction, index); }}>{adAction === "pause-ad" ? <PauseCircle size={14} /> : <PlayCircle size={14} />}{adActionLabel}</button> : null}
+                    {adAction ? <button type="button" className="btn btn-ghost" disabled={packBusy} aria-label={`${adActionLabel} — ${variant.angle || index + 1}`} onClick={(event) => { metaActionTriggerRef.current = event.currentTarget; void runPackAction(pack, adAction, index); }}>{adAction && packActionBusy === `${pack.id}:${adAction}:${index}` ? <WaitLabel en={en} /> : <>{adAction === "pause-ad" ? <PauseCircle size={14} /> : <PlayCircle size={14} />}{adActionLabel}</>}</button> : null}
                   </div>;
                 })}</div>
                 <p className="ad-variant-pack-footnote">{pack.status === "completed" && pack.checkpoints?.activated === true
@@ -629,7 +630,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
                     ? (en ? "Vendeo blocked this pack before confirming its launch." : "Vendeo indique que ce Pack a été bloqué avant confirmation de son lancement.")
                     : (en ? "Vendeo has no confirmed delivery status for this pack yet." : "Vendeo n’a pas encore de statut de diffusion confirmé pour ce Pack.")}</p>
                 <div className="ad-variant-pack-actions" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-                  {groupAction ? <button type="button" className="btn btn-ghost" disabled={packBusy} onClick={(event) => { metaActionTriggerRef.current = event.currentTarget; void runPackAction(pack, groupAction); }}>{groupAction === "pause" ? <PauseCircle size={14} /> : <PlayCircle size={14} />}{groupAction === "pause" ? (en ? "Pause Pack" : "Mettre le Pack en pause") : (en ? "Resume Pack" : "Réactiver le Pack")}</button> : null}
+                  {groupAction ? <button type="button" className="btn btn-ghost" disabled={packBusy} onClick={(event) => { metaActionTriggerRef.current = event.currentTarget; void runPackAction(pack, groupAction); }}>{packActionBusy === `${pack.id}:${groupAction}:` ? <WaitLabel en={en} /> : <>{groupAction === "pause" ? <PauseCircle size={14} /> : <PlayCircle size={14} />}{groupAction === "pause" ? (en ? "Pause Pack" : "Mettre le Pack en pause") : (en ? "Resume Pack" : "Réactiver le Pack")}</>}</button> : null}
                   <button type="button" className="btn btn-ghost" disabled={packBusy} onClick={() => void openPackDuplicate(pack)}><CopyPlus size={14} />{en ? "Duplicate" : "Dupliquer"}</button>
                   {pack.status === "completed" && pack.checkpoints?.activated === true ? <button type="button" className="btn btn-danger-ghost" disabled={packBusy} onClick={(event) => { metaActionTriggerRef.current = event.currentTarget; void runPackAction(pack, "delete"); }}><Trash2 size={14} />{en ? "Delete from Vendeo & Meta" : "Supprimer dans Vendeo et Meta"}</button> : null}
                 </div>
@@ -735,10 +736,10 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
             {selectedMetaAction === "pause" ? (
               <div className="ad-campaign-modal-actions">
                 <button type="button" className="btn btn-ghost" disabled={metaActionBusy === selected.id} onClick={(event) => { metaActionTriggerRef.current = event.currentTarget; void runMetaAction(selected, selectedMetaAction); }}>
-                  {selectedMetaAction === "pause" ? <PauseCircle size={15} /> : <PlayCircle size={15} />}
-                  {metaActionBusy === selected.id
-                    ? t("adsExtra.actionInProgress")
-                    : selectedMetaAction === "pause" ? t("adsExtra.pauseCampaign") : t("adsExtra.activateCampaign")}
+                  {metaActionBusy === selected.id ? <WaitLabel en={en} /> : <>
+                    {selectedMetaAction === "pause" ? <PauseCircle size={15} /> : <PlayCircle size={15} />}
+                    {selectedMetaAction === "pause" ? t("adsExtra.pauseCampaign") : t("adsExtra.activateCampaign")}
+                  </>}
                 </button>
               </div>
             ) : null}
@@ -761,7 +762,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
             ? metaActionBusy === pendingMetaConfirmation.campaignId
             : packActionBusy === `${pendingMetaConfirmation.packId}:${pendingMetaConfirmation.action}:${pendingMetaConfirmation.adIndex ?? ""}`}
           confirmButtonRef={metaActionConfirmButtonRef}
-          onCancel={() => setPendingMetaConfirmation(null)}
+          onCancel={() => { if (!metaActionBusy && !packActionBusy) setPendingMetaConfirmation(null); }}
           onConfirm={() => void confirmPendingMetaAction()}
         />,
         document.body,
@@ -769,6 +770,11 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
     </section>
     </>
   );
+}
+
+/** Spinner + « Veuillez patienter… » affiché pendant qu'une pause / reprise est appliquée chez Meta. */
+function WaitLabel({ en }: { en: boolean }) {
+  return <><Loader2 size={14} className="meta-action-spinner" aria-hidden="true" />{en ? "Please wait…" : "Veuillez patienter…"}</>;
 }
 
 function MetaActionConfirmationDialog({
@@ -899,12 +905,13 @@ function MetaActionConfirmationDialog({
             <p>{pending.preview.warning}</p>
           </div>
         ) : null}
+        {busy ? <p className="meta-action-confirm-wait" role="status" aria-live="polite">{en ? "Please wait, Meta is applying the change. This can take a few seconds." : "Veuillez patienter, Meta applique le changement. Cela peut prendre quelques secondes."}</p> : null}
         <div className="meta-action-confirm-actions">
           <button type="button" className="meta-action-confirm-cancel" onClick={onCancel} disabled={busy}>
             {en ? "Cancel" : "Annuler"}
           </button>
           <button type="button" className={`meta-action-confirm-submit${isDelete ? " is-danger" : ""}`} onClick={onConfirm} disabled={busy} ref={confirmButtonRef}>
-            {busy ? (en ? "Working…" : "En cours…") : actionLabel}
+            {busy ? <WaitLabel en={en} /> : actionLabel}
           </button>
         </div>
       </section>
