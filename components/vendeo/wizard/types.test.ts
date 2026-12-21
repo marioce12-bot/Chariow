@@ -67,6 +67,21 @@ describe("wizardStateForProductSelection — changement de produit", () => {
   const prod = (id: string, name: string) => ({ id, name, description: null, price: 1, currency: "XOF", image: null, url: `https://x.test/${id}` });
   const base = { ...DEFAULT_WIZARD_STATE, product: prod("a", "A"), adSetName: "Ensemble A", adName: "Pub A", mediaUrl: "https://img/a.png", carouselUrls: ["https://img/a2.png"], carouselSaved: true, adText: "Texte A", title: "Titre A", destinationUrl: "https://x.test/a", dailyBudget: 12, minAge: 22, maxAge: 40, callToAction: "SHOP_NOW" as const };
 
+  it("pré-remplit le visuel avec la couverture HTTPS du nouveau produit", () => {
+    const next = wizardStateForProductSelection(base, { ...prod("b", "B"), image: "https://cdn.test/b-cover.jpg" });
+    expect(next.mediaUrl).toBe("https://cdn.test/b-cover.jpg");
+    expect(next.carouselUrls).toEqual([]);
+  });
+
+  it("ignore une couverture non HTTPS", () => {
+    expect(wizardStateForProductSelection(base, { ...prod("b", "B"), image: "http://cdn.test/b.jpg" }).mediaUrl).toBe("");
+  });
+
+  it("garde le visuel choisi quand on re-sélectionne le même produit", () => {
+    const next = wizardStateForProductSelection({ ...base, mediaUrl: "" }, { ...prod("a", "A"), image: "https://cdn.test/a.jpg" });
+    expect(next.mediaUrl).toBe("");
+  });
+
   it("vide le contenu du produit précédent mais garde les réglages", () => {
     const next = wizardStateForProductSelection(base, prod("b", "B"));
     expect(next).toMatchObject({ adSetName: "", adName: "", mediaUrl: "", carouselUrls: [], carouselSaved: false, adText: "", title: "" });

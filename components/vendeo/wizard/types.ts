@@ -183,6 +183,12 @@ export function destinationUrlForProduct(product: ChariowProductLite | null | un
  *  de la pub, visuel/carrousel, texte, titre) : l'étape 2 les repré-remplit avec les données du nouveau
  *  produit. Les réglages (audience, lieux, budget, durée, bouton, Advantage+, comptes) sont conservés,
  *  ce qui permet de dupliquer une campagne avec un autre produit. */
+/** Image de couverture du produit (boutique) utilisable comme visuel : HTTPS uniquement. */
+export function coverImageForProduct(product: Pick<ChariowProductLite, "image">): string {
+  const image = typeof product.image === "string" ? product.image.trim() : "";
+  return image.startsWith("https://") ? image : "";
+}
+
 export function wizardStateForProductSelection(state: WizardState, product: ChariowProductLite): WizardState {
   if (state.product?.id === product.id) return { ...state, product };
   return {
@@ -191,7 +197,7 @@ export function wizardStateForProductSelection(state: WizardState, product: Char
     destinationUrl: destinationUrlForProduct(product),
     adSetName: "",
     adName: "",
-    mediaUrl: "",
+    mediaUrl: coverImageForProduct(product),
     carouselUrls: [],
     carouselSaved: false,
     adText: "",
