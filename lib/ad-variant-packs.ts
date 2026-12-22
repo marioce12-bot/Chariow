@@ -28,7 +28,8 @@ export function validatePackInput(x: any): string | null {
     if (v.format === "carousel" && (v.media.length < 2 || v.media.length > 5)) return "Un carrousel doit contenir de 2 à 5 médias";
     if (!normalizeMetaCta(v.call_to_action)) return `CTA invalide (options: ${META_CTA_TYPES.join(", ")})`;
   }
-  if (!Array.isArray(x.countries) || x.countries.length < 1 || x.countries.length > 50 || x.countries.some((c: any) => typeof c !== "string" || !/^[A-Z]{2}$/.test(c))) return "Pays invalides";
+  const hasCountryGroup = Array.isArray(x.geo_targeting?.country_groups) && x.geo_targeting.country_groups.length > 0;
+  if (!Array.isArray(x.countries) || x.countries.length < (hasCountryGroup ? 0 : 1) || x.countries.length > 50 || x.countries.some((c: any) => typeof c !== "string" || !/^[A-Z]{2}$/.test(c))) return "Pays invalides";
   if (typeof x.advantage_audience !== "boolean" || !Number.isInteger(x.min_age) || x.min_age < 18 || x.min_age > 65 || !Number.isInteger(x.max_age) || x.max_age < x.min_age || x.max_age > 65) return "Ciblage âge invalide";
   if (!Number.isFinite(x.daily_budget) || x.daily_budget < 3 || x.daily_budget > 1000000 || Math.abs(Math.round(x.daily_budget * 100) - x.daily_budget * 100) >= 0.000001 || !Number.isInteger(x.duration_days) || x.duration_days < 1 || x.duration_days > 90) return "Budget ou durée invalides";
   return null;
