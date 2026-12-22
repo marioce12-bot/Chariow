@@ -87,6 +87,25 @@ describe("createPackMetaOperations", () => {
     expect(targeting.genders).toEqual([2]);
     expect(targeting.flexible_spec[0].interests).toEqual([{ id: "123456", name: "Beauté" }]);
   });
+  it("sends native country groups, expanded continents and languages to Meta", async () => {
+    const calls = setupFetch();
+    const pack = { ...basePack, countries: [], geo_targeting: { countries: ["BJ"], country_groups: ["africa", "oceania"], regions: [], cities: [] }, meta_targeting: { gender: null, interests: [], locales: [{ key: 6, name: "English (US)" }, { key: 24, name: "English (UK)" }] } };
+    const ops = createPackMetaOperations({ supabase: supabase(), userId: "user-1", pack });
+    await ops.verify();
+    const campaignId = await ops.createCampaign({ objective: "traffic", status: "PAUSED" });
+    await ops.createAdSet({ campaignId, budgetCents: 100 });
+    const params = new URLSearchParams(calls.find(c => c.url.includes("/adsets") && c.method === "POST")!.body);
+    const targeting = JSON.parse(params.get("targeting")!);
+    expect(targeting.geo_locations.country_groups).toEqual(["africa"]);
+    expect(targeting.geo_locations.countries).toEqual(expect.arrayContaining(["BJ", "AU", "NZ"]));
+    expect(targeting.locales).toEqual([6, 24]);
+  });
+  it("rejects an unknown country group before any Meta POST", async () => {
+    const calls = setupFetch();
+    const ops = createPackMetaOperations({ supabase: supabase(), userId: "user-1", pack: { ...basePack, geo_targeting: { countries: ["US"], country_groups: ["mars"] } } });
+    await expect(ops.verify()).rejects.toThrow(/Zone géographique/);
+    expect(calls.some(c => c.method === "POST")).toBe(false);
+  });
   it("blocks malformed interests before any Meta POST rather than dropping them", async () => {
     const calls = setupFetch();
     const pack = { ...basePack, meta_targeting: { gender: "female", interests: [{ id: "invented", name: "Intérêt inconnu" }] } };

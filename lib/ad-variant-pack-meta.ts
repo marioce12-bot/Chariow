@@ -4,6 +4,8 @@ import { META_GRAPH_BASE_URL } from "@/lib/meta/api";
 import { fetchMetaGraph, createMetaGraphError } from "@/lib/meta/graph";
 import { ownStudioPathFromUrl, detectMetaImageType, isOwnCloudinaryUrl } from "@/lib/meta/ad-image";
 import { buildMetaAudienceFields, sanitizeMetaTargeting } from "@/lib/ad-campaigns/meta-targeting";
+import { isMetaCountryGroup } from "@/lib/ad-campaigns/geo";
+import { expandContinentCountries, isExpandedContinent } from "@/lib/geo/continents";
 import { META_CTA_TYPES, normalizeMetaCta } from "@/lib/meta/cta";
 import { buildCarouselObjectStorySpec } from "@/lib/meta/carousel";
 import { prepareMetaCreativeVideo, createMetaVideoCreative } from "@/lib/meta/ad-video";
@@ -40,11 +42,18 @@ function buildPackTargeting(pack: PackInput): Record<string, unknown> {
   if (raw !== null && raw !== undefined && (typeof raw !== "object" || Array.isArray(raw))) throw new Error("Ciblage géographique invalide");
   const geo = (raw ?? {}) as Record<string, unknown>;
   const hasExplicitGeo = Object.keys(geo).length > 0;
-  if (Object.keys(geo).some((key) => !["countries", "regions", "cities"].includes(key))) throw new Error("Champ géographique non pris en charge");
-  const countries = hasExplicitGeo ? (geo.countries ?? []) : pack.countries;
+  if (Object.keys(geo).some((key) => !["countries", "country_groups", "regions", "cities"].includes(key))) throw new Error("Champ géographique non pris en charge");
+  const rawGroups = geo.country_groups ?? [];
+  if (!Array.isArray(rawGroups) || rawGroups.length > 5 || rawGroups.some((group) => !isMetaCountryGroup(group))) throw new Error("Zone géographique Meta invalide");
+  const groups = Array.from(new Set(rawGroups as string[]));
+  // Afrique/Europe : groupes natifs Meta ; les autres continents sont développés en pays.
+  const nativeGroups = groups.filter((group) => !isExpandedContinent(group));
+  const continentCountries = expandContinentCountries(groups);
+  const baseCountries = hasExplicitGeo ? (geo.countries ?? []) : pack.countries;
+  const countries = baseCountries;
   const regions = geo.regions ?? [];
   const cities = geo.cities ?? [];
-  if (!Array.isArray(countries) || countries.length > 50 || countries.some((c) => typeof c !== "string" || !/^[A-Z]{2}$/.test(c)) || !Array.isArray(regions) || regions.length > 50 || !Array.isArray(cities) || cities.length > 50 || !(countries.length || regions.length || cities.length)) throw new Error("Lieux ciblés invalides ou absents");
+  if (!Array.isArray(countries) || countries.length > 50 || countries.some((c) => typeof c !== "string" || !/^[A-Z]{2}$/.test(c)) || !Array.isArray(regions) || regions.length > 50 || !Array.isArray(cities) || cities.length > 50 || !(countries.length || regions.length || cities.length || groups.length)) throw new Error("Lieux ciblés invalides ou absents");
   const keyOf = (entry: unknown): string => {
     if (!entry || typeof entry !== "object" || typeof (entry as { key?: unknown }).key !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test((entry as { key: string }).key)) throw new Error("Identifiant de lieu Meta invalide");
     return (entry as { key: string }).key;
@@ -62,10 +71,13 @@ function buildPackTargeting(pack: PackInput): Record<string, unknown> {
   if (audience.gender != null && audience.gender !== "male" && audience.gender !== "female") throw new Error("Genre Meta invalide");
   const interests = audience.interests ?? [];
   if (!Array.isArray(interests) || interests.length > 10) throw new Error("Centres d’intérêt Meta invalides");
-  const normalized = sanitizeMetaTargeting({ gender: audience.gender ?? null, interests });
+  const locales = audience.locales ?? [];
+  if (!Array.isArray(locales) || locales.length > 10) throw new Error("Langues Meta invalides");
+  const normalized = sanitizeMetaTargeting({ gender: audience.gender ?? null, interests, locales });
   if (!normalized || normalized.interests.length !== interests.length) throw new Error("Centre d’intérêt Meta invalide ou dupliqué");
+  if ((normalized.locales?.length ?? 0) !== locales.length) throw new Error("Langue Meta invalide ou dupliquée");
   return {
-    geo_locations: { ...(countries.length ? { countries } : {}), ...(mappedRegions.length ? { regions: mappedRegions } : {}), ...(mappedCities.length ? { cities: mappedCities } : {}) },
+    geo_locations: { ...(countries.length || continentCountries.length ? { countries: Array.from(new Set([...(countries as string[]), ...continentCountries])) } : {}), ...(nativeGroups.length ? { country_groups: nativeGroups } : {}), ...(mappedRegions.length ? { regions: mappedRegions } : {}), ...(mappedCities.length ? { cities: mappedCities } : {}) },
     age_min: pack.min_age, age_max: pack.advantage_audience ? 65 : pack.max_age,
     targeting_automation: { advantage_audience: pack.advantage_audience ? 1 : 0 },
     ...buildMetaAudienceFields(normalized),
