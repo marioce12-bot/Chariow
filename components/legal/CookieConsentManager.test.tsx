@@ -7,6 +7,8 @@ import { disableMetaPixels, enableMetaPixel } from "@/lib/legal/meta-pixels";
 
 vi.mock("@/lib/i18n/i18n", () => ({ useI18n: () => ({ locale: "fr", t: (key: string) => key }) }));
 vi.mock("@/lib/legal/meta-pixels", () => ({ enableMetaPixel: vi.fn(), disableMetaPixels: vi.fn() }));
+let mockPath = "/";
+vi.mock("next/navigation", () => ({ usePathname: () => mockPath }));
 vi.mock("next/link", () => ({ default: ({ children, ...props }: any) => createElement("a", props, children) }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,6 +18,7 @@ afterEach(() => {
   act(() => root?.unmount());
   container?.remove();
   localStorage.clear();
+  mockPath = "/";
   vi.clearAllMocks();
   vi.resetModules();
 });
@@ -48,5 +51,13 @@ describe("global cookie consent banner", () => {
     act(() => accept.click());
     expect(enableMetaPixel).toHaveBeenCalledWith("1096494316523399");
     expect(container.querySelector(".cookie-consent-banner")).toBeNull();
+  });
+
+  it("does not show the banner in the admin area", async () => {
+    mockPath = "/admin";
+    const { CookieConsentManager } = await import("./CookieConsentManager");
+    mount(CookieConsentManager);
+    expect(container.querySelector(".cookie-consent-banner")).toBeNull();
+    expect(enableMetaPixel).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useI18n } from "@/lib/i18n/i18n";
 import { COOKIE_CONSENT_CHANGED_EVENT, readCookieConsent, saveCookieConsent } from "@/lib/legal/cookie-consent";
 import { disableMetaPixels, enableMetaPixel } from "@/lib/legal/meta-pixels";
@@ -13,6 +14,9 @@ export function CookieConsentManager() {
   const [visible, setVisible] = useState(false);
   const [ready, setReady] = useState(false);
   const en = locale === "en";
+  const pathname = usePathname();
+  // Espace interne (admin) : aucun traceur publicitaire n'y est chargé, on ne dérange pas avec la bannière.
+  const isAdminArea = pathname === "/admin" || pathname?.startsWith("/admin/");
 
   useEffect(() => {
     const sync = () => {
@@ -27,7 +31,7 @@ export function CookieConsentManager() {
     return () => window.removeEventListener(COOKIE_CONSENT_CHANGED_EVENT, sync);
   }, []);
 
-  if (!ready || !visible) return null;
+  if (!ready || !visible || isAdminArea) return null;
   return (
     <aside className="cookie-consent-banner" role="region" aria-label={en ? "Cookie and tracker choices" : "Choix des cookies et traceurs"}>
       <div className="cookie-consent-copy">
