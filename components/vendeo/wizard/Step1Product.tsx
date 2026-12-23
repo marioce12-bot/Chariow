@@ -28,6 +28,7 @@ export function Step1Product({ state, patch, onNext }: StepProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,7 +66,7 @@ export function Step1Product({ state, patch, onNext }: StepProps) {
         const url = state.storeId
           ? `/api/analytics?store_id=${encodeURIComponent(state.storeId)}`
           : "/api/analytics";
-        const res = await fetch(url);
+        const res = await fetch(url, reloadKey > 0 ? { cache: "no-store", headers: { "x-vendeo-refresh": "1" } } : undefined);
         const data = await res.json();
         if (!res.ok) throw new Error(data?.error || (en ? "Unable to load products" : t("wizardExtra.error.products")));
         if (!cancelled) {
@@ -82,7 +83,7 @@ export function Step1Product({ state, patch, onNext }: StepProps) {
     return () => {
       cancelled = true;
     };
-  }, [state.storeId]);
+  }, [state.storeId, reloadKey]);
 
   const catalogReady = productsStoreId === state.storeId;
   const filtered = (catalogReady ? products : []).filter((p) => p.name.toLowerCase().includes(query.toLowerCase()));
@@ -136,6 +137,9 @@ export function Step1Product({ state, patch, onNext }: StepProps) {
         />
       </div>
 
+      <button type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading} className="text-xs font-semibold text-[#4F46E5] disabled:opacity-50">
+        {en ? "Refresh products from Chariow" : "Actualiser les produits depuis Chariow"}
+      </button>
       {loading && <p className="text-sm text-gray-400">{t("wizardExtra.product.loading")}</p>}
       {error && <p className="text-sm text-[#991B1B]">{localizeSystemMessage(error, locale)}</p>}
 
