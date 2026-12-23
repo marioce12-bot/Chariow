@@ -453,13 +453,20 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
   // IDs are stable so cache refreshes do not continuously restart polling.
   const monitoredIds = [...new Set(campaigns.filter((campaign) => campaign.platform === "meta" && campaign.external_campaign_id && !["archived", "deleted"].includes(getMetaCampaignLifecycle(campaign.status, campaign.external_error) ?? "")).map((campaign) => campaign.id))].sort();
   const monitoredPackIds = [...new Set(currentVariantPacks.filter((pack) => pack.status === "completed" && pack.checkpoints?.activated === true).map((pack) => pack.id))].sort();
+  const campaignsRef = useRef(campaigns);
+  campaignsRef.current = campaigns;
   const monitoredKey = `campaigns:${monitoredIds.join(",")}|packs:${monitoredPackIds.join(",")}`;
   const refresh = useCallback(async () => {
     if (refreshInFlight.current) { refreshRequested.current = true; return; }
     refreshInFlight.current = true;
     try {
-      for (let i = 0; i < monitoredIds.length; i += 5) {
-        await Promise.all(monitoredIds.slice(i, i + 5).map((id) => fetch(`/api/ad-campaigns/${id}/status`, { cache: "no-store" }).catch(() => null)));
+      // Les campagnes diffusées (ou en vérification) d'abord : ce sont celles dont un statut périmé
+      // induit en erreur. On recharge la liste dès le premier lot pour que l'écran se corrige vite.
+      const urgent = new Set(campaignsRef.current.filter((campaign) => ["active", "review", "preparing", "unknown"].includes(campaign.status)).map((campaign) => campaign.id));
+      const orderedIds = [...monitoredIds.filter((id) => urgent.has(id)), ...monitoredIds.filter((id) => !urgent.has(id))];
+      for (let i = 0; i < orderedIds.length; i += 5) {
+        await Promise.all(orderedIds.slice(i, i + 5).map((id) => fetch(`/api/ad-campaigns/${id}/status`, { cache: "no-store" }).catch(() => null)));
+        if (i === 0 && orderedIds.length > 5) await load();
       }
       for (let i = 0; i < monitoredPackIds.length; i += 5) {
         await Promise.all(monitoredPackIds.slice(i, i + 5).map((id) => fetch(`/api/ad-variant-packs/${id}/status`, { cache: "no-store" }).catch(() => null)));
@@ -477,7 +484,7 @@ export function AdCampaignsList({ storeId, plan: planProp, onNewCampaign, includ
   useEffect(() => {
     if (!monitoredIds.length && !monitoredPackIds.length) return;
     let disposed = false;
-    const intervalMs = 10 * 60_000;
+    const intervalMs = 3 * 60_000;
     const refreshWhenDue = () => {
       const hasNewObjects = monitoredKey !== lastAutoRefreshKey.current;
       if (disposed || document.visibilityState !== "visible" || !document.hasFocus() || (!hasNewObjects && Date.now() - lastAutoRefreshAt.current < intervalMs)) return;
