@@ -4,13 +4,13 @@ import { decryptSecret } from "@/lib/crypto";
 import { fetchMetaAccounts } from "@/lib/meta/api";
 import { isMetaReconnectRequired } from "@/lib/meta/connection-state";
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const { supabase, user, response } = await requireUser({ allowUnsubscribed: true });
   if (!user) return response;
   // Les noms de compte sont figés à la connexion : un compte renommé chez Meta gardait son ancien nom
   // dans Vendeo jusqu'à une reconnexion. Avec ?refresh=1 (ouverture d'un assistant de lancement), on
   // relit les noms/devises chez Meta (1 appel par connexion) ; en cas d'échec on garde les valeurs stockées.
-  if (request && new URL(request.url).searchParams.get("refresh") === "1") {
+  if (new URL(request.url).searchParams.get("refresh") === "1") {
     await refreshMetaAccountNames(supabase, user.id).catch(() => undefined);
   }
   const { data, error } = await supabase.from("meta_ad_accounts").select("id,meta_account_id,name,currency,last_synced_at,is_active,account_status,is_selected,last_backfill_at,backfill_status,backfill_next_from,last_sync_error").eq("user_id", user.id).eq("is_active", true).order("created_at", { ascending: false });
