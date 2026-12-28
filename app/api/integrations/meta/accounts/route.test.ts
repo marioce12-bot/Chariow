@@ -19,7 +19,7 @@ beforeEach(() => {
 
 describe("GET /api/integrations/meta/accounts", () => {
   it("only lists active accounts so a disconnected account no longer shows as connected", async () => {
-    const response = await GET();
+    const response = await GET(new Request("https://x.test/api/integrations/meta/accounts"));
     expect(response.status).toBe(200);
     expect(eq).toHaveBeenCalledWith("user_id", "user-1");
     expect(eq).toHaveBeenCalledWith("is_active", true);
