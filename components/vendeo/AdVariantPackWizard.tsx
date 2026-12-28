@@ -209,7 +209,7 @@ export function VariantPackWizard({ storeId, onClose, onLaunched, duplicatePack,
     };
     const loadAccounts = async () => {
       try {
-        const accountsResponse = await fetch("/api/integrations/meta/accounts", { cache: "no-store" });
+        const accountsResponse = await fetch("/api/integrations/meta/accounts?refresh=1", { cache: "no-store" });
         const accountData = await accountsResponse.json();
         if (cancelled) return;
         const availableAccounts = accountData.accounts ?? [];

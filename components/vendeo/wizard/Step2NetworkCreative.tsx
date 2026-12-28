@@ -106,7 +106,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
     if (state.platform !== "meta" || metaAccounts.length > 0 || loadingMetaAccounts) return;
     setLoadingMetaAccounts(true);
     setMetaAccountsError(null);
-    fetch("/api/integrations/meta/accounts")
+    fetch("/api/integrations/meta/accounts?refresh=1")
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(en ? "Unable to load your Meta Ads accounts" : "Impossible de charger tes comptes Meta Ads"))))
       .then((data) => {
         const accounts: MetaAccountOption[] = data.accounts ?? [];
