@@ -151,6 +151,12 @@ async function analyticsResponse(request: Request, shared?: ChariowRequestShared
       targetCurrency,
     );
     const overview = buildOverviewFromPages(current, previous, targetCurrency, periodFrom, periodTo, store.connected_at ?? null, DEFAULT_TARGET_MARGIN);
+    // Le nom de la boutique n'était enregistré qu'à la connexion : une boutique renommée sur Chariow
+    // gardait son ancien nom dans Vendeo. Le snapshot vient de Chariow, on resynchronise le nom.
+    const liveStoreName = normalized.storeName?.trim().slice(0, 120);
+    if (liveStoreName && liveStoreName !== "Boutique Chariow" && liveStoreName !== store.store_name) {
+      await Promise.resolve(createAdminClient().from("stores").update({ store_name: liveStoreName }).eq("id", store.id).eq("user_id", user.id)).catch(() => undefined);
+    }
     const success = withStatus(NextResponse.json({
       store: { name: normalized.storeName, status: store.connection_status, connectedAt: store.connected_at ?? null },
       // `sales` est enrichi avec `id` et `details` (infos brutes Chariow lisibles) pour la fenêtre « Détail ».
