@@ -116,6 +116,24 @@ describe("GET /api/analytics dashboard period bundle", () => {
     expect(combined.periodError).toBeNull();
   });
 
+  it("saves the live Chariow store name when the store was renamed", async () => {
+    const updates: Array<Record<string, unknown>> = [];
+    mocks.adminFrom.mockImplementation(() => {
+      const chain: any = {
+        update: (patch: Record<string, unknown>) => { updates.push(patch); return chain; },
+        upsert: () => chain,
+        eq: () => chain,
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve),
+      };
+      return chain;
+    });
+    const base = mocks.normalize.getMockImplementation()!;
+    mocks.normalize.mockImplementation((snapshot: any, period: any) => ({ ...base(snapshot, period), storeName: "Nouveau nom boutique" }));
+    const response = await GET(request("store_id=store-1"));
+    expect(response.status).toBe(200);
+    expect(updates).toContainEqual({ store_name: "Nouveau nom boutique" });
+  });
+
   it("does not refetch or repeat sales side effects on an analytics cache hit", async () => {
     mocks.cachedAnalytics.mockResolvedValue({
       marker: "calendar-month", store: { name: "Fixture store", currency: "XOF" },
