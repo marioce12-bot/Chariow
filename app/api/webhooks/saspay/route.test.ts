@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), insert: vi.fn(), upsert: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), insert: vi.fn(), upsert: vi.fn(), deleteEvent: vi.fn(), existingSubscription: { current: null as Record<string, unknown> | null } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: mocks.rpc, from: mocks.from }) }));
 vi.mock("@/lib/email", () => ({ notifyAdmin: vi.fn() }));
 import { POST } from "./route";
@@ -46,12 +46,15 @@ beforeEach(() => {
   mocks.rpc.mockResolvedValue({ data: null, error: null });
   mocks.insert.mockResolvedValue({ error: null });
   mocks.upsert.mockResolvedValue({ error: null });
+  mocks.deleteEvent.mockResolvedValue({ error: null });
+  mocks.existingSubscription.current = null;
   mocks.from.mockImplementation((table: string) => {
     if (table === "payment_events") return {
       insert: mocks.insert,
       select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }),
+      delete: () => ({ eq: () => ({ eq: mocks.deleteEvent }) }),
     };
-    if (table === "subscriptions") return { upsert: mocks.upsert };
+    if (table === "subscriptions") return { upsert: mocks.upsert, select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mocks.existingSubscription.current, error: null }) }) }) };
     if (table === "profiles") return {
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { email: "user@example.test", full_name: "Test User" }, error: null }) }) }),
     };
@@ -98,7 +101,8 @@ describe("POST /api/webhooks/saspay payment confirmation", () => {
       metadata: { provider: "saspay", amount_xof: 2000, provider_amount: 4.25, provider_currency: "USD" },
     }));
     expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({ user_id: "user-cm", status: "active" }), { onConflict: "user_id" });
-    expect(mocks.upsert.mock.invocationCallOrder[0]).toBeLessThan(mocks.insert.mock.invocationCallOrder[0]);
+    // Le paiement est enregistré avant la prolongation : un doublon ne peut pas prolonger deux fois.
+    expect(mocks.insert.mock.invocationCallOrder[0]).toBeLessThan(mocks.upsert.mock.invocationCallOrder[0]);
   });
 
   it("stores the tariff XOF amount and provider details for credit payments", async () => {
@@ -174,13 +178,34 @@ describe("POST /api/webhooks/saspay payment confirmation", () => {
     expect(mocks.rpc).not.toHaveBeenCalledWith("add_credits", expect.anything());
   });
 
-  it("does not save a subscription payment event if subscription upsert fails", async () => {
+  it("releases the payment event if the subscription upsert fails so SasPay can retry", async () => {
     mocks.upsert.mockResolvedValueOnce({ error: { code: "DB_DOWN" } });
     const response = await POST(signedRequest(event("subscription-upsert-fails", "SUCCESS", 2000, "XOF", {
       userId: "user-cm", plan: "starter",
     })));
     expect(response.status).toBe(500);
-    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.deleteEvent).toHaveBeenCalledWith("provider_event_id", "subscription-upsert-fails");
+  });
+
+  it("adds the renewal to the end of a running subscription and keeps the remaining days", async () => {
+    const today = new Date();
+    const inFiveDays = new Date(today.getTime() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const expectedEnd = new Date(today.getTime() + 35 * 86_400_000).toISOString().slice(0, 10);
+    mocks.existingSubscription.current = { status: "active", trial_active: false, current_period_start: "2026-12-01", current_period_end: inFiveDays };
+    const response = await POST(signedRequest(event("renew-early", "SUCCESS", 2000, "XOF", { userId: "user-cm", plan: "starter" })));
+    expect(response.status).toBe(200);
+    expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({ current_period_start: "2026-12-01", current_period_end: expectedEnd }), { onConflict: "user_id" });
+  });
+
+  it("restarts the period from today when the subscription already expired", async () => {
+    const today = new Date();
+    mocks.existingSubscription.current = { status: "past_due", trial_active: false, current_period_start: "2026-10-01", current_period_end: "2026-11-01" };
+    const response = await POST(signedRequest(event("renew-late", "SUCCESS", 2000, "XOF", { userId: "user-cm", plan: "starter" })));
+    expect(response.status).toBe(200);
+    expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      current_period_start: today.toISOString().slice(0, 10),
+      current_period_end: new Date(today.getTime() + 30 * 86_400_000).toISOString().slice(0, 10),
+    }), { onConflict: "user_id" });
   });
 
   it("does not activate or credit when SasPay status is not SUCCESS", async () => {

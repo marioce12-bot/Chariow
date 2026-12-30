@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isPlanId, planAmount, computePeriodEnd, type PlanId } from "@/lib/plans";
+import { isPlanId, planAmount, computeRenewedPeriod, type PlanId } from "@/lib/plans";
 import { creditPrice } from "@/lib/studio/credits";
 import { notifyAdmin } from "@/lib/email";
 
@@ -178,12 +178,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true });
   }
   const now = new Date();
-  const periodEnd = computePeriodEnd(plan, now);
-  const { error } = await admin.from("subscriptions").upsert({ user_id: userId, plan, status: "active", trial_active: false, messages_used_this_month: 0, current_period_start: now.toISOString().slice(0, 10), current_period_end: periodEnd, updated_at: now.toISOString() }, { onConflict: "user_id" });
-  if (error) {
-    const recorded = await recordFailure(admin, event, "subscription_activation_failed");
-    return NextResponse.json({ error: "Abonnement non activé" }, { status: recorded ? 500 : 503 });
-  }
+  // Le paiement est enregistré AVANT de toucher à l'abonnement : la contrainte d'unicité
+  // empêche deux webhooks simultanés du même paiement de prolonger deux fois la période.
   const { error: eventError } = await admin.from("payment_events").insert({ provider: "saspay", provider_event_id: data.id, transaction_id: data.id, user_id: userId, plan, status: "approved", metadata: paymentMetadata(expectedXof, data.amount, data.currency) });
   if (eventError?.code === "23505") {
     console.info("[saspay-webhook] duplicate_subscription_payment", { ...eventContext(event), user_id: userId });
@@ -193,7 +189,18 @@ export async function POST(request: Request) {
     const recorded = await recordFailure(admin, event, "payment_event_insert_failed");
     return NextResponse.json({ error: "Événement de paiement non enregistré" }, { status: recorded ? 500 : 503 });
   }
-  await admin.rpc("write_platform_audit", { target_user_id: userId, action_name: "subscription_payment_confirmed", resource_name: "subscription", resource_key: userId, metadata_value: { transaction_id: data.id, plan, amount_xof: expectedXof, provider_amount: data.amount ?? null, provider_currency: data.currency ?? null } });
+  // Renouvellement avant la fin : les jours restants de l'abonnement en cours sont conservés,
+  // la nouvelle période s'ajoute à la fin actuelle.
+  const { data: existingSubscription } = await admin.from("subscriptions").select("status,trial_active,current_period_start,current_period_end").eq("user_id", userId).maybeSingle();
+  const period = computeRenewedPeriod(plan, existingSubscription, now);
+  const { error } = await admin.from("subscriptions").upsert({ user_id: userId, plan, status: "active", trial_active: false, messages_used_this_month: 0, current_period_start: period.start, current_period_end: period.end, updated_at: now.toISOString() }, { onConflict: "user_id" });
+  if (error) {
+    // Abonnement non activé : on libère le paiement pour que la relance de SasPay puisse réessayer.
+    await admin.from("payment_events").delete().eq("provider", "saspay").eq("provider_event_id", data.id);
+    const recorded = await recordFailure(admin, event, "subscription_activation_failed");
+    return NextResponse.json({ error: "Abonnement non activé" }, { status: recorded ? 500 : 503 });
+  }
+  await admin.rpc("write_platform_audit", { target_user_id: userId, action_name: "subscription_payment_confirmed", resource_name: "subscription", resource_key: userId, metadata_value: { transaction_id: data.id, plan, amount_xof: expectedXof, provider_amount: data.amount ?? null, provider_currency: data.currency ?? null, extended_existing_period: period.extended, period_end: period.end } });
   const { data: profile } = await admin.from("profiles").select("email,full_name").eq("id", userId).maybeSingle();
   await notifyAdmin(
     "Nouvel abonnement Vendeo",

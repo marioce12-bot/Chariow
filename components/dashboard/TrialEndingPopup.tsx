@@ -20,8 +20,8 @@ function copyFor(locale: "fr" | "en", notice: TrialNotice) {
       badge: fr ? `Il reste ${left}` : `${left} left`,
       title: fr ? "Ton abonnement arrive à terme" : "Your subscription is ending",
       text: fr
-        ? "Renouvelle ton abonnement pour continuer à utiliser Vendeo sans interruption : IA, Studio, pubs et rapports."
-        : "Renew your subscription to keep using Vendeo without interruption: AI, Studio, ads and reports.",
+        ? "Renouvelle ton abonnement pour continuer à utiliser Vendeo sans interruption. Tu ne perds aucun jour : le renouvellement s’ajoute à ta fin actuelle."
+        : "Renew your subscription to keep using Vendeo without interruption. You lose no days: the renewal is added after your current end date.",
       action: fr ? "Renouveler mon abonnement" : "Renew my subscription",
     };
   }

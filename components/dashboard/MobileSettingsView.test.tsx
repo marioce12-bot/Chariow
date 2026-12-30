@@ -78,3 +78,14 @@ describe("Settings detail back navigation", () => {
     }
   });
 });
+
+describe("Subscription renewal while the subscription is running", () => {
+  it("offers a renew button that explains the remaining days are kept", () => {
+    language.locale = "fr";
+    const html = renderToStaticMarkup(
+      <SubscriptionView subscription={{ plan: "starter", status: "active", trial_active: false, current_period_start: "2026-12-10", current_period_end: "2027-01-02" } as never} onBackToSettings={vi.fn()} />,
+    );
+    expect(html).toContain("Renouveler maintenant");
+    expect(html).toContain("Tu gardes tes jours restants");
+  });
+});
