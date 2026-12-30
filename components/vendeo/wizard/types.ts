@@ -63,6 +63,8 @@ export interface WizardState {
   advantageAudience: boolean;
   // "Identité" de la publicité (page Meta / identité TikTok)
   metaPageId?: string;
+  // Pixel Meta choisi au lancement (obligatoire seulement si le compte pub en a plusieurs).
+  metaPixelId?: string;
   tiktokIdentityId?: string;
   tiktokIdentityType?: string;
 

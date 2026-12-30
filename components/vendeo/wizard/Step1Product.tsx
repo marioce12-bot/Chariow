@@ -1,5 +1,6 @@
 "use client";
 
+import { MissingFieldsHint } from "./MissingFieldsHint";
 import { localizeSystemMessage } from "@/lib/i18n/system-messages";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
@@ -183,7 +184,9 @@ export function Step1Product({ state, patch, onNext }: StepProps) {
         <p className="text-sm text-gray-400">{t("wizardExtra.product.empty")}</p>
       )}
 
-      <div className="sticky bottom-0 -mx-5 mt-4 flex justify-end border-t border-gray-100 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 -mx-5 mt-4 border-t border-gray-100 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {!selectedProductAvailable && !loading ? <MissingFieldsHint missing={[state.product?.id ? (en ? "the selected product is no longer in the list, choose another one" : "le produit sélectionné n’est plus dans la liste, choisis-en un autre") : (en ? "choose a product" : "choisir un produit")]} en={en} className="mb-2" /> : null}
+        <div className="flex justify-end">
         <button
           disabled={!selectedProductAvailable}
           onClick={onNext}
@@ -191,6 +194,7 @@ export function Step1Product({ state, patch, onNext }: StepProps) {
         >
           {t("wizardExtra.product.continue")}
         </button>
+        </div>
       </div>
     </div>
   );

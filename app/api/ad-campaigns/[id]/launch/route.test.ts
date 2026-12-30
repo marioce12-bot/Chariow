@@ -66,7 +66,7 @@ describe("launch lifecycle guard", () => {
   });
 });
 
-function setupDraft(overrides: Record<string, unknown> = {}) {
+function setupDraft(overrides: Record<string, unknown> = {}, pixels: { rows: Array<Record<string, unknown>>; owned: string[] } = { rows: [], owned: [] }) {
   const campaign = {
     id: "campaign-1", platform: "meta", status: "draft", external_error: null,
     media_url: "https://example.invalid/image.png", meta_ad_account_id: "account-1", meta_page_id: "page-1",
@@ -80,9 +80,11 @@ function setupDraft(overrides: Record<string, unknown> = {}) {
     for (const method of ["select", "eq", "order"]) query[method] = vi.fn(() => query);
     query.update = vi.fn(() => { writing = true; return query; });
     query.upsert = vi.fn().mockResolvedValue({ error: null });
-    query.limit = vi.fn().mockResolvedValue({ data: [], error: null });
+    query.limit = vi.fn().mockResolvedValue({ data: pixels.rows, error: null });
+    let askedPixel: string | null = null;
+    query.eq = vi.fn((column: string, value: string) => { if (column === "pixel_id") askedPixel = value; return query; });
     query.maybeSingle = vi.fn().mockImplementation(async () => ({ data:
-      table === "ad_campaigns" ? campaign : table === "meta_ad_accounts" ? { id: "account-1", meta_account_id: "123", is_active: true, access_token_encrypted: "encrypted-test-token" } : { plan: "starter" }, error: null,
+      table === "ad_campaigns" ? campaign : table === "meta_pixels" ? (askedPixel && pixels.owned.includes(askedPixel) ? { pixel_id: askedPixel } : null) : table === "meta_ad_accounts" ? { id: "account-1", meta_account_id: "123", is_active: true, access_token_encrypted: "encrypted-test-token" } : { plan: "starter" }, error: null,
     }));
     query.single = vi.fn().mockImplementation(async () => ({ data: writing ? { id: campaign.id, status: "review" } : campaign, error: null }));
     return query;
@@ -141,6 +143,25 @@ describe("Meta launch without Page-token dependency (mock providers only)", () =
     expect(await response.json()).toMatchObject({ code: "META_PIXEL_REQUIRED_FOR_SALES", fallback_available: true });
     expect(funding).not.toHaveBeenCalled();
     for (const mock of [provider, createCampaign, createAdSet, createCreative, createAd, publishAd]) expect(mock).not.toHaveBeenCalled();
+  });
+
+  it("uses the pixel chosen by the user when the ad account has several", async () => {
+    setupDraft({ objective: "sales" }, { rows: [{ pixel_id: "pixel-recent", configured_on_chariow: false }], owned: ["pixel-recent", "pixel-store"] });
+
+    const response = await POST(request({ meta_pixel_id: "pixel-store" }), context());
+
+    expect(response.status).toBe(200);
+    expect(createAdSet).toHaveBeenCalledWith(expect.objectContaining({ pixelId: "pixel-store" }));
+    expect(await response.json()).toMatchObject({ pixel_auto_selected: false });
+  });
+
+  it("ignores a pixel that does not belong to this ad account", async () => {
+    setupDraft({ objective: "sales" }, { rows: [{ pixel_id: "pixel-recent", configured_on_chariow: false }], owned: ["pixel-recent"] });
+
+    const response = await POST(request({ meta_pixel_id: "pixel-of-someone-else" }), context());
+
+    expect(response.status).toBe(200);
+    expect(createAdSet).toHaveBeenCalledWith(expect.objectContaining({ pixelId: "pixel-recent" }));
   });
 
   it("uses Traffic only after an explicit fallback confirmation", async () => {

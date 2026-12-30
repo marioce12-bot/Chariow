@@ -10,6 +10,7 @@ import { Step1Product } from "./Step1Product";
 import { Step2NetworkCreative, type Step2FooterState } from "./Step2NetworkCreative";
 import { Step3Audience } from "./Step3Audience";
 import { Step4Budget } from "./Step4Budget";
+import { MissingFieldsHint } from "./MissingFieldsHint";
 import { Step5Payment } from "./Step5Payment";
 import { ChannelSelector } from "./ChannelSelector";
 import { useI18n } from "@/lib/i18n/i18n";
@@ -368,7 +369,9 @@ export function LaunchAdWizard({ storeId, onClose, onLaunched, initialProduct, e
             Step2NetworkCreative via onFooterChange (deux écrans internes + les
             sous-écrans d'édition par champ ont chacun leur propre libellé/action). */}
         {step === 2 && step2Footer && (
-          <div className="flex shrink-0 items-center justify-between border-t border-gray-100 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="shrink-0 border-t border-gray-100 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {step2Footer.nextDisabled ? <MissingFieldsHint missing={step2Footer.missing ?? []} en={en} className="mb-2" /> : null}
+          <div className="flex items-center justify-between">
             <button onClick={step2Footer.onBack} className="text-sm font-medium text-gray-500">
               {step2Footer.backLabel}
             </button>
@@ -381,6 +384,7 @@ export function LaunchAdWizard({ storeId, onClose, onLaunched, initialProduct, e
                 {step2Footer.nextLabel}
               </button>
             )}
+          </div>
           </div>
         )}
       </div>
