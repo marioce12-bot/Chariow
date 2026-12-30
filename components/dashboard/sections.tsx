@@ -2631,6 +2631,10 @@ export function SubscriptionView({ subscription, onBackToSettings }: { subscript
   if (isActive) {
     const periodStart = subscription?.current_period_start ? new Date(subscription.current_period_start).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-US") : t("sectionsExtra.subscription.unavailable");
     const periodEnd = subscription?.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-US") : t("sectionsExtra.subscription.unavailable");
+    // Date de fin après renouvellement : 30 jours de plus à partir de la fin actuelle (jours restants conservés).
+    const renewedEnd = subscription?.current_period_end && /^\d{4}-\d{2}-\d{2}/.test(subscription.current_period_end) ? new Date(`${subscription.current_period_end.slice(0, 10)}T00:00:00.000Z`) : null;
+    if (renewedEnd) renewedEnd.setUTCDate(renewedEnd.getUTCDate() + 30);
+    const renewedEndLabel = renewedEnd ? renewedEnd.toLocaleDateString(locale === "fr" ? "fr-FR" : "en-US", { timeZone: "UTC" }) : "";
     return (
       <>
         {onBackToSettings && <button type="button" className="mobile-back-button settings-detail-back" onClick={onBackToSettings}><ArrowRight size={15} style={{ transform: "rotate(180deg)" }} aria-hidden="true" /> {t("settings.backToSettings")}</button>}
@@ -2645,6 +2649,30 @@ export function SubscriptionView({ subscription, onBackToSettings }: { subscript
             <div><small>{t("finalExtra.text50")}</small><strong>{t("sweep3.text323")}</strong></div>
           </div>
         </div>
+        <div className="app-card" style={{ maxWidth: 520, marginTop: 16 }}>
+          <span className="eyebrow">{locale === "en" ? "Renewal" : "Renouvellement"}</span>
+          <h2 style={{ marginTop: 6 }}>{locale === "en" ? "Renew my subscription" : "Renouveler mon abonnement"}</h2>
+          <p style={{ margin: "8px 0 0", color: "#626b80", lineHeight: 1.5 }}>
+            {locale === "en"
+              ? `You keep your remaining days: the new 30 days are added after the end of your current subscription${renewedEndLabel ? `, which would then end on ${renewedEndLabel}` : ""}.`
+              : `Tu gardes tes jours restants : les 30 nouveaux jours s’ajoutent à la fin de ton abonnement actuel${renewedEndLabel ? `, qui irait alors jusqu’au ${renewedEndLabel}` : ""}.`}
+          </p>
+          <button type="button" className="btn btn-primary" style={{ width: "100%", marginTop: 14 }} disabled={changingPlan === "starter"} onClick={() => { setCheckoutError(""); setPurchaseAccepted(false); setPurchaseConfirmOpen(true); }}>
+            {locale === "en" ? "Renew now" : "Renouveler maintenant"}
+          </button>
+        </div>
+        {purchaseConfirmOpen ? <SubscriptionPurchaseConfirmation
+          locale={locale}
+          price={t("landing.pricing.price")}
+          perMonth={t("landing.pricing.perMonth")}
+          billingNote={t("landing.pricing.billingNote")}
+          accepted={purchaseAccepted}
+          submitting={changingPlan === "starter"}
+          error={checkoutError}
+          onAcceptedChange={setPurchaseAccepted}
+          onCancel={() => { if (changingPlan !== "starter") setPurchaseConfirmOpen(false); }}
+          onConfirm={() => void subscribe("starter")}
+        /> : null}
       </>
     );
   }

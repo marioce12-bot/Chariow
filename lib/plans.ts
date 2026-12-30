@@ -67,3 +67,21 @@ export function computePeriodEnd(plan: PlanId, now: Date): string {
   const end = new Date(now.getTime() + PLAN_CONFIG[plan].periodDays * 24 * 60 * 60 * 1000);
   return end.toISOString().slice(0, 10);
 }
+
+type ExistingPeriod = { status?: string | null; trial_active?: boolean | null; current_period_start?: string | null; current_period_end?: string | null } | null | undefined;
+
+// Période à enregistrer après un paiement d'abonnement confirmé.
+// - Abonnement payant encore en cours (fin de période aujourd'hui ou plus tard) : le
+//   renouvellement s'ajoute à la fin actuelle, l'utilisateur garde ses jours restants.
+// - Sinon (essai, abonnement échu, aucun abonnement) : la période repart d'aujourd'hui.
+// current_period_end est une date (AAAA-MM-JJ) valable jusqu'à la fin de ce jour.
+export function computeRenewedPeriod(plan: PlanId, existing: ExistingPeriod, now: Date): { start: string; end: string; extended: boolean } {
+  const today = now.toISOString().slice(0, 10);
+  const currentEnd = typeof existing?.current_period_end === "string" ? existing.current_period_end.slice(0, 10) : "";
+  const stillRunning = existing?.status === "active" && existing.trial_active === false && /^\d{4}-\d{2}-\d{2}$/.test(currentEnd) && currentEnd >= today;
+  if (!stillRunning) return { start: today, end: computePeriodEnd(plan, now), extended: false };
+  const end = new Date(`${currentEnd}T00:00:00.000Z`);
+  end.setUTCDate(end.getUTCDate() + PLAN_CONFIG[plan].periodDays);
+  const currentStart = typeof existing?.current_period_start === "string" && existing.current_period_start ? existing.current_period_start.slice(0, 10) : today;
+  return { start: currentStart, end: end.toISOString().slice(0, 10), extended: true };
+}
