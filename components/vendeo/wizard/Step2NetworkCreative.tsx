@@ -115,7 +115,6 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
       .then((data) => {
         const accounts: MetaAccountOption[] = data.accounts ?? [];
         setMetaAccounts(accounts);
-        if (accounts.length === 1 && !state.metaAdAccountId) patch({ metaAdAccountId: accounts[0].id });
         if (accounts.length === 0) setMetaAccountsError(en ? "No Meta Ads account connected. Connect one from Settings before launching an ad." : "Aucun compte Meta Ads connecté. Connecte-en un depuis Paramètres avant de lancer une pub.");
       })
       .catch((err) => setMetaAccountsError(err instanceof Error ? err.message : en ? "Unable to load your Meta Ads accounts" : "Impossible de charger tes comptes Meta Ads"))
@@ -135,15 +134,11 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
         if (!ok) throw new Error(data?.error || (en ? "Unable to load the Facebook pages for this account" : "Impossible de charger les pages Facebook de ce compte"));
         const pages: MetaPageOption[] = data.pages ?? [];
         setMetaPages(pages);
-        // Plusieurs pixels : l'utilisateur choisit celui de sa boutique. On pré-sélectionne
-        // seulement s'il en a marqué un seul comme « configuré sur Chariow ».
+        // Plusieurs pixels : rien n'est choisi à la place de l'utilisateur, il sélectionne celui
+        // de sa boutique. On garde seulement un choix déjà fait si le pixel existe toujours.
         const pixels: MetaPixelOption[] = data.pixels ?? [];
         setMetaPixels(pixels);
-        if (pixels.length > 1) {
-          const configured = pixels.filter((pixel) => pixel.configured_on_chariow);
-          const keep = state.metaPixelId && pixels.some((pixel) => pixel.id === state.metaPixelId);
-          if (!keep) patch({ metaPixelId: configured.length === 1 ? configured[0].id : undefined });
-        } else if (state.metaPixelId) patch({ metaPixelId: undefined });
+        if (state.metaPixelId && !(pixels.length > 1 && pixels.some((pixel) => pixel.id === state.metaPixelId))) patch({ metaPixelId: undefined });
         if (pages.length === 1) patch({ metaPageId: pages[0].id });
         else if (state.metaPageId && !pages.some((page) => page.id === state.metaPageId)) patch({ metaPageId: undefined });
         if (pages.length === 0) {
@@ -164,7 +159,6 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
       .then((data) => {
         const accounts: TikTokAccountOption[] = data.accounts ?? [];
         setTikTokAccounts(accounts);
-        if (accounts.length === 1 && !state.tiktokAdAccountId) patch({ tiktokAdAccountId: accounts[0].id });
         if (accounts.length === 0) setTikTokAccountsError(en ? "No TikTok Ads account connected. Connect one from Settings before launching an ad." : "Aucun compte TikTok Ads connecté. Connecte-en un depuis Paramètres avant de lancer une pub.");
       })
       .catch((err) => setTikTokAccountsError(err instanceof Error ? err.message : en ? "Unable to load your TikTok Ads accounts" : "Impossible de charger tes comptes TikTok Ads"))
@@ -181,13 +175,13 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
       .then((data) => {
         const accounts: PinterestAccountOption[] = data.accounts ?? [];
         setPinterestAccounts(accounts);
-        if (accounts.length === 1 && state.pinterestAdAccountId !== accounts[0].id) patch({ pinterestAdAccountId: accounts[0].id });
         if (accounts.length === 0) setPinterestAccountsError(en ? "No Pinterest Ads account connected. Connect one from Settings before launching an ad." : "Aucun compte Pinterest Ads connecté. Connecte-en un depuis Paramètres avant de lancer une pub.");
       })
       .catch((err) => setPinterestAccountsError(err instanceof Error ? err.message : en ? "Unable to load your Pinterest Ads accounts" : "Impossible de charger tes comptes Pinterest Ads"))
       .finally(() => setLoadingPinterestAccounts(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.platform]);
+  const selectedAdAccountId = state.platform === "meta" ? state.metaAdAccountId : state.platform === "tiktok" ? state.tiktokAdAccountId : state.pinterestAdAccountId;
   const pixelChoiceMissing = state.platform === "meta" && metaPixels.length > 1 && !state.metaPixelId;
   const missingAdSet: string[] = [];
   if (state.platform === "meta" ? !state.metaAdAccountId : state.platform === "tiktok" ? !state.tiktokAdAccountId : !state.pinterestAdAccountId) missingAdSet.push(en ? "choose an ad account" : "choisir un compte publicitaire");
@@ -370,7 +364,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
     );
   }
 
-  function Row({ label, value, onEdit }: { label: string; value: string; onEdit?: () => void }) {
+  function Row({ label, value, onEdit, highlight = false }: { label: string; value: string; onEdit?: () => void; highlight?: boolean }) {
     const content = (
       <>
         <span className="min-w-0 flex-1">
@@ -387,7 +381,8 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
       <button
         type="button"
         onClick={onEdit}
-        className="flex w-full items-center gap-3 border-b border-gray-100 py-3 text-left last:border-0"
+        className={`flex w-full items-center gap-3 border-b border-gray-100 py-3 text-left last:border-0 ${highlight ? "-mx-2 rounded-lg border-0 bg-amber-50 px-2 ring-2 ring-amber-400" : ""}`}
+        data-needs-attention={highlight ? "true" : undefined}
       >
         {content}
       </button>
@@ -460,7 +455,16 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
                     : pinterestAccounts.find((a) => a.id === state.pinterestAdAccountId)?.name ?? state.pinterestAdAccountId ?? (en ? "Not selected" : "Non sélectionné")
             }
             onEdit={() => setEditingField("account")}
+            highlight={!selectedAdAccountId}
           />
+          {state.platform === "meta" && metaPixels.length > 1 ? (
+            <Row
+              label={en ? "Pixel of your store" : "Pixel de ta boutique"}
+              value={metaPixels.find((pixel) => pixel.id === state.metaPixelId)?.name ?? (en ? "Not selected" : "Non sélectionné")}
+              onEdit={() => setEditingField("account")}
+              highlight={pixelChoiceMissing}
+            />
+          ) : null}
           <Row label={en ? "Conversion" : "Conversion"} value={en ? "Sales on your store (fixed)" : "Ventes sur ta boutique (fixé)"} />
         </div>
       </div>

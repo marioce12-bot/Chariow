@@ -32,13 +32,8 @@ export function ChannelSelector({ state, patch, onReadyChange, en }: Props) {
       const accounts = Array.isArray(data.accounts) ? data.accounts : [];
       setAccountCount(accounts.length);
       setConfirmedNoAccount(accounts.length === 0);
-      const first = accounts[0];
-      if (first) {
-        if (state.platform === "meta") patch({ metaAdAccountId: first.id });
-        else if (state.platform === "tiktok") patch({ tiktokAdAccountId: first.id ?? first.advertiser_id });
-        else patch({ pinterestAdAccountId: first.id ?? first.advertiser_id });
-        onReadyChange(true);
-      } else onReadyChange(false);
+      // Aucun compte n'est choisi à la place de l'utilisateur : il le sélectionne à l'étape 2.
+      onReadyChange(accounts.length > 0);
     }).catch(() => { if (!cancelled) { setAccountCount(0); onReadyChange(false); } }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [state.platform]);
