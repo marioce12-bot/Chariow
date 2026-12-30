@@ -1,5 +1,6 @@
 "use client";
 
+import { MissingFieldsHint } from "./MissingFieldsHint";
 import { useEffect, useState } from "react";
 import { LocationSearchInput } from "./LocationSearchInput";
 import { MetaLanguagePicker } from "./MetaLanguagePicker";
@@ -167,9 +168,12 @@ export function Step3Audience({ state, patch, onNext, onBack }: StepProps) {
         </label>
       )}
 
-      <div className="sticky bottom-0 -mx-5 mt-4 flex justify-between border-t border-gray-100 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 -mx-5 mt-4 border-t border-gray-100 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {state.locations.length === 0 ? <MissingFieldsHint missing={[en ? "select at least one country" : "choisir au moins un pays"]} en={en} className="mb-2" /> : null}
+        <div className="flex justify-between">
         <button onClick={onBack} className="text-sm font-medium text-gray-500">{en ? "Back" : "Retour"}</button>
         <button onClick={onNext} disabled={state.locations.length === 0} title={state.locations.length === 0 ? (en ? "Select at least one country" : "Choisis au moins un pays") : undefined} className="rounded-lg bg-[#6366F1] px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{en ? "Continue" : "Continuer"}</button>
+        </div>
       </div>
     </div>
   );

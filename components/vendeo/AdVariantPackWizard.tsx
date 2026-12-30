@@ -1,4 +1,5 @@
 "use client";
+import { MissingFieldsHint } from "./wizard/MissingFieldsHint";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, ImagePlus, Loader2, RotateCcw, Search, Sparkles, X } from "lucide-react";
@@ -427,6 +428,21 @@ export function VariantPackWizard({ storeId, onClose, onLaunched, duplicatePack,
   });
   const dsaNamesValid = Boolean(draft.dsaBeneficiary.trim() && draft.dsaBeneficiary.length <= 200 && draft.dsaPayor.trim() && draft.dsaPayor.length <= 200);
   const settingsValid = Boolean(dsaNamesValid && product && isWebUrl(product.url) && product.url.startsWith("https://") && accountId && draft.locations.length && (selectedCountries.length || draft.locations.some((location) => location.type === "country_group")) && Number.isInteger(draft.minAge) && draft.minAge >= 18 && Number.isInteger(draft.maxAge) && draft.maxAge >= draft.minAge && draft.maxAge <= 65 && budgetValid && Number.isInteger(draft.durationDays) && draft.durationDays >= 1 && draft.durationDays <= 90);
+  const missingSettings: string[] = [];
+  if (!product || !isWebUrl(product.url) || !product.url.startsWith("https://")) missingSettings.push(en ? "a product with an https link" : "un produit avec un lien https");
+  if (!accountId) missingSettings.push(en ? "an ad account" : "un compte publicitaire");
+  if (!draft.locations.length) missingSettings.push(en ? "at least one country or region" : "au moins un pays ou une région");
+  if (!dsaNamesValid) missingSettings.push(en ? "beneficiary and payer names" : "les noms du bénéficiaire et du payeur");
+  if (!budgetValid) missingSettings.push(en ? "a daily budget of at least $3" : "un budget quotidien d’au moins 3 $");
+  if (!(Number.isInteger(draft.minAge) && draft.minAge >= 18 && Number.isInteger(draft.maxAge) && draft.maxAge >= draft.minAge && draft.maxAge <= 65)) missingSettings.push(en ? "a valid age range (18–65)" : "une tranche d’âge valide (18–65)");
+  if (!(Number.isInteger(draft.durationDays) && draft.durationDays >= 1 && draft.durationDays <= 90)) missingSettings.push(en ? "a duration of 1 to 90 days" : "une durée de 1 à 90 jours");
+  const missingFooter: string[] = [];
+  if (draft.step === 1) missingFooter.push(...missingSettings);
+  else if (draft.step === 2) { if (draft.selected.length !== 3) missingFooter.push(en ? `choose 3 variants (${draft.selected.length}/3)` : `choisir 3 variantes (${draft.selected.length}/3)`); }
+  else {
+    if (!variantsValid) missingFooter.push(en ? "complete each variant (copy, media, 3 different formats)" : "compléter chaque variante (texte, visuel, 3 formats différents)");
+    if (draft.step === 4) { if (!pageId) missingFooter.push(en ? "a Facebook page" : "une page Facebook"); if (!settingsValid) missingFooter.push(...missingSettings); }
+  }
   if (!mounted) return null;
 
   return createPortal(
@@ -514,9 +530,12 @@ export function VariantPackWizard({ storeId, onClose, onLaunched, duplicatePack,
             <p className="rounded-lg bg-indigo-50 p-3 text-xs text-indigo-900">{en ? "One campaign will contain one ad set with three ads. If this ad account has no pixel, its objective automatically becomes Traffic." : "Une seule campagne contiendra un ensemble de publicités et trois publicités. L’ensemble recevra le budget quotidien complet. Si ce compte publicitaire n’a aucun pixel, l’objectif devient automatiquement Trafic."}</p>
           </>}
         </main>
-        {!ready && <footer className="flex shrink-0 items-center justify-between gap-3 border-t bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+        {!ready && <footer className="shrink-0 border-t bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+          {!busy && !loading ? <MissingFieldsHint missing={missingFooter} en={en} className="mb-2" /> : null}
+          <div className="flex items-center justify-between gap-3">
           <button type="button" disabled={busy || loading || draft.launchRequested} className="shrink-0 text-sm text-gray-600 disabled:opacity-40" onClick={() => draft.step === 1 ? close() : patch({ step: draft.step - 1 })}>{en ? "Back" : "Retour"}</button>
           {draft.step < 4 ? <button type="button" disabled={busy || loading || draft.launchRequested || (draft.step === 1 ? !settingsValid : draft.step === 2 ? draft.selected.length !== 3 : !variantsValid)} onClick={() => draft.step === 1 ? (patch({ step: 2 }), void analyze()) : patch({ step: draft.step + 1 })} className="min-w-0 rounded-lg bg-[#6366F1] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{loading ? (en ? "Analyzing…" : "Analyse…") : (en ? "Continue" : "Continuer")}</button> : <button type="button" disabled={busy || Boolean(draft.launchRequested) || legacyPackStarted || !settingsValid || !pageId || draft.selected.length !== 3 || !variantsValid} onClick={() => void saveAndLaunch()} className="min-w-0 rounded-lg bg-[#6366F1] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy ? (en ? "Launching…" : "Lancement…") : (en ? "Confirm and launch" : "Confirmer et lancer")}</button>}
+          </div>
         </footer>}
         {launching && !ready && <div data-testid="pack-launch-overlay" className="fixed inset-0 z-[11000] pointer-events-none grid place-items-center bg-gray-950/65 px-4 py-6" role="status" aria-live="polite"><div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl sm:p-6"><LaunchProgress label={en ? "Sending your campaign to Meta…" : "Envoi de ta campagne à Meta…"} indeterminate={launchPercent === null} progress={launchPercent ?? undefined} subtitle={en ? "Confirmed creation steps" : "Étapes de création confirmées"}/></div></div>}
       </div>

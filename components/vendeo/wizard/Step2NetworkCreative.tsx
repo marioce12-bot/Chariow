@@ -17,6 +17,8 @@ export interface Step2FooterState {
   nextLabel?: string;
   onNext?: () => void;
   nextDisabled?: boolean;
+  /** Ce qu'il manque pour activer le bouton (affiché au-dessus du pied de page). */
+  missing?: string[];
 }
 
 interface StepProps {
@@ -187,7 +189,17 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.platform]);
   const pixelChoiceMissing = state.platform === "meta" && metaPixels.length > 1 && !state.metaPixelId;
+  const missingAdSet: string[] = [];
+  if (state.platform === "meta" ? !state.metaAdAccountId : state.platform === "tiktok" ? !state.tiktokAdAccountId : !state.pinterestAdAccountId) missingAdSet.push(en ? "choose an ad account" : "choisir un compte publicitaire");
+  if (pixelChoiceMissing) missingAdSet.push(en ? "choose the pixel of your store" : "choisir le pixel de ta boutique");
   const adSetValid = state.platform === "meta" ? Boolean(state.metaAdAccountId) && !pixelChoiceMissing : state.platform === "tiktok" ? Boolean(state.tiktokAdAccountId) : Boolean(state.pinterestAdAccountId);
+  const missingAd: string[] = [];
+  if (!state.adName.trim()) missingAd.push(en ? "ad name" : "nom de la publicité");
+  if (!state.mediaUrl.trim()) missingAd.push(en ? "image or video" : "image ou vidéo");
+  if (uploading) missingAd.push(en ? "wait for the upload to finish" : "attendre la fin de l’envoi du fichier");
+  if (!state.adText.trim()) missingAd.push(en ? "ad copy" : "contenu publicitaire");
+  if (!state.destinationUrl.trim()) missingAd.push(en ? "destination link" : "lien de destination");
+  if (state.platform === "meta" && !state.metaPageId) missingAd.push(en ? "Facebook page (Identity)" : "page Facebook (Identité)");
   const adValid =
     state.adName.trim().length > 0 &&
     state.mediaUrl.trim().length > 0 &&
@@ -216,6 +228,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
         nextLabel: en ? "Continue" : "Continuer",
         onNext: () => setSubStep("ad"),
         nextDisabled: !adSetValid,
+        missing: missingAdSet,
       });
       return;
     }
@@ -225,9 +238,10 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
       nextLabel: en ? "Next" : "Suivant",
       onNext: onAdvanceToStep3,
       nextDisabled: !adValid,
+      missing: missingAd,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingField, subStep, adSetValid, adValid]);
+  }, [editingField, subStep, adSetValid, adValid, missingAdSet.join("|"), missingAd.join("|")]);
 
   async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
