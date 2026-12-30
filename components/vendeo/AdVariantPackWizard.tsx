@@ -215,8 +215,8 @@ export function VariantPackWizard({ storeId, onClose, onLaunched, duplicatePack,
         if (cancelled) return;
         const availableAccounts = accountData.accounts ?? [];
         setAccounts(availableAccounts);
-        const selectedAccount = availableAccounts.find((a: { id: string }) => a.id === draft.metaAdAccountId)
-          ?? (availableAccounts.length === 1 ? availableAccounts[0] : null);
+        // Aucun compte n'est choisi à la place de l'utilisateur : seulement celui déjà sélectionné.
+        const selectedAccount = availableAccounts.find((a: { id: string }) => a.id === draft.metaAdAccountId) ?? null;
         if (selectedAccount) {
           setAccountId(selectedAccount.id);
           setDraft((d) => ({ ...d, metaAdAccountId: selectedAccount.id, dsaBeneficiary: d.dsaBeneficiary || selectedAccount.name || "", dsaPayor: d.dsaPayor || selectedAccount.name || "" }));

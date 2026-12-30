@@ -54,6 +54,16 @@ describe("ChannelSelector connect popup", () => {
     expect(container.querySelector('[data-testid="connect-platform-modal"]')).toBeNull();
   });
 
+  it("never picks an ad account for the user: it only reports that the channel is ready", async () => {
+    const patch = vi.fn();
+    const onReadyChange = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(ok([{ id: "acc-1" }])));
+    await act(async () => root.render(createElement(ChannelSelector, { state: { platform: "meta" } as never, patch, onReadyChange, en: false })));
+    await act(async () => { await Promise.resolve(); });
+    expect(patch).not.toHaveBeenCalled();
+    expect(onReadyChange).toHaveBeenLastCalledWith(true);
+  });
+
   it("does not show the popup when the check itself fails", async () => {
     await render("meta", () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
     expect(container.querySelector('[data-testid="connect-platform-modal"]')).toBeNull();
