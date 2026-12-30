@@ -31,6 +31,7 @@ type FieldId = "adSetName" | "account" | "adName" | "media" | "content" | "ident
 
 type MetaAccountOption = { id: string; name: string | null; currency: string };
 type MetaPageOption = { id: string; name: string };
+type MetaPixelOption = { id: string; name: string; configured_on_chariow?: boolean };
 type TikTokAccountOption = { id: string; name: string | null };
 type PinterestAccountOption = { id: string; name: string | null };
 
@@ -77,6 +78,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
   const [metaPages, setMetaPages] = useState<MetaPageOption[]>([]);
   const [loadingMetaPages, setLoadingMetaPages] = useState(false);
   const [metaPagesError, setMetaPagesError] = useState<string | null>(null);
+  const [metaPixels, setMetaPixels] = useState<MetaPixelOption[]>([]);
   const [tiktokAccounts, setTikTokAccounts] = useState<TikTokAccountOption[]>([]);
   const [loadingTikTokAccounts, setLoadingTikTokAccounts] = useState(false);
   const [tiktokAccountsError, setTikTokAccountsError] = useState<string | null>(null);
@@ -124,12 +126,22 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
     setLoadingMetaPages(true);
     setMetaPagesError(null);
     setMetaPages([]);
+    setMetaPixels([]);
     fetch(`/api/integrations/meta/resources?account_id=${encodeURIComponent(state.metaAdAccountId)}`)
       .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
       .then(({ ok, data }) => {
         if (!ok) throw new Error(data?.error || (en ? "Unable to load the Facebook pages for this account" : "Impossible de charger les pages Facebook de ce compte"));
         const pages: MetaPageOption[] = data.pages ?? [];
         setMetaPages(pages);
+        // Plusieurs pixels : l'utilisateur choisit celui de sa boutique. On pré-sélectionne
+        // seulement s'il en a marqué un seul comme « configuré sur Chariow ».
+        const pixels: MetaPixelOption[] = data.pixels ?? [];
+        setMetaPixels(pixels);
+        if (pixels.length > 1) {
+          const configured = pixels.filter((pixel) => pixel.configured_on_chariow);
+          const keep = state.metaPixelId && pixels.some((pixel) => pixel.id === state.metaPixelId);
+          if (!keep) patch({ metaPixelId: configured.length === 1 ? configured[0].id : undefined });
+        } else if (state.metaPixelId) patch({ metaPixelId: undefined });
         if (pages.length === 1) patch({ metaPageId: pages[0].id });
         else if (state.metaPageId && !pages.some((page) => page.id === state.metaPageId)) patch({ metaPageId: undefined });
         if (pages.length === 0) {
@@ -174,7 +186,8 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
       .finally(() => setLoadingPinterestAccounts(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.platform]);
-  const adSetValid = state.platform === "meta" ? Boolean(state.metaAdAccountId) : state.platform === "tiktok" ? Boolean(state.tiktokAdAccountId) : Boolean(state.pinterestAdAccountId);
+  const pixelChoiceMissing = state.platform === "meta" && metaPixels.length > 1 && !state.metaPixelId;
+  const adSetValid = state.platform === "meta" ? Boolean(state.metaAdAccountId) && !pixelChoiceMissing : state.platform === "tiktok" ? Boolean(state.tiktokAdAccountId) : Boolean(state.pinterestAdAccountId);
   const adValid =
     state.adName.trim().length > 0 &&
     state.mediaUrl.trim().length > 0 &&
@@ -513,7 +526,7 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
             value={selectedId ?? ""}
             onChange={(e) =>
               isMeta
-                ? patch({ metaAdAccountId: e.target.value || undefined, metaPageId: undefined })
+                ? patch({ metaAdAccountId: e.target.value || undefined, metaPageId: undefined, metaPixelId: undefined })
                 : isTikTok
                   ? patch({ tiktokAdAccountId: e.target.value || undefined })
                   : patch({ pinterestAdAccountId: e.target.value || undefined })
@@ -528,6 +541,24 @@ export function Step2NetworkCreative({ state, patch, onFooterChange, onBackToSte
             ))}
           </select>
         ) : null}
+        {isMeta && selectedId && metaPixels.length > 1 && (
+          <label className="mt-3 grid gap-1 text-sm">
+            <span className="font-semibold">{en ? "Pixel of your store" : "Pixel de ta boutique"}</span>
+            <select
+              value={state.metaPixelId ?? ""}
+              onChange={(e) => patch({ metaPixelId: e.target.value || undefined })}
+              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900"
+            >
+              <option value="">{en ? "Choose a pixel…" : "Choisir un pixel…"}</option>
+              {metaPixels.map((pixel) => (
+                <option key={pixel.id} value={pixel.id}>
+                  {pixel.name} ({pixel.id}){pixel.configured_on_chariow ? (en ? " — set on Chariow" : " — configuré sur Chariow") : ""}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-gray-500">{en ? "This ad account has several pixels. Pick the one installed on your store, otherwise Meta won’t see your purchases." : "Ce compte publicitaire a plusieurs pixels. Choisis celui installé sur ta boutique, sinon Meta ne verra pas tes achats."}</span>
+          </label>
+        )}
         {accountsError && (
           <div className="mt-2 rounded-lg bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
             <p>{localizeSystemMessage(accountsError, locale)}</p>

@@ -177,8 +177,22 @@ async function launchMeta(supabase: any, userId: string, campaign: any, body: an
     .order("configured_on_chariow", { ascending: false })
     .order("last_fired_at", { ascending: false, nullsFirst: false })
     .limit(1);
-  const pixelId = typeof accountPixels?.[0]?.pixel_id === "string" ? accountPixels[0].pixel_id : null;
-  const pixelAutoSelected = Boolean(pixelId) && accountPixels?.[0]?.configured_on_chariow !== true;
+  // Pixel choisi explicitement par l'utilisateur au lancement : accepté seulement s'il
+  // appartient bien à ce compte publicitaire (sinon on retombe sur le choix automatique).
+  const requestedPixelId = typeof body?.meta_pixel_id === "string" && body.meta_pixel_id ? body.meta_pixel_id : null;
+  let chosenPixel: { pixel_id: string } | null = null;
+  if (requestedPixelId) {
+    const { data: chosen } = await supabase
+      .from("meta_pixels")
+      .select("pixel_id")
+      .eq("user_id", userId)
+      .eq("ad_account_id", account.id)
+      .eq("pixel_id", requestedPixelId)
+      .maybeSingle();
+    chosenPixel = chosen && typeof chosen.pixel_id === "string" ? chosen : null;
+  }
+  const pixelId = chosenPixel ? chosenPixel.pixel_id : typeof accountPixels?.[0]?.pixel_id === "string" ? accountPixels[0].pixel_id : null;
+  const pixelAutoSelected = !chosenPixel && Boolean(pixelId) && accountPixels?.[0]?.configured_on_chariow !== true;
   const trafficFallbackConfirmed = campaign.objective === "sales" && !pixelId && body?.confirm_traffic_fallback === true;
   if (campaign.objective === "sales" && !pixelId && !trafficFallbackConfirmed) {
     return NextResponse.json({

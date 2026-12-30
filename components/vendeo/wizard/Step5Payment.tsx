@@ -68,7 +68,7 @@ export function Step5Payment({ state, onBack, onLaunched, onCorrection, onLaunch
     try {
       const body =
         state.platform === "meta"
-          ? { meta_ad_account_id: state.metaAdAccountId, page_id: state.metaPageId, confirm_traffic_fallback: options?.confirmTraffic === true }
+          ? { meta_ad_account_id: state.metaAdAccountId, page_id: state.metaPageId, meta_pixel_id: state.metaPixelId, confirm_traffic_fallback: options?.confirmTraffic === true }
           : state.platform === "pinterest"
             ? { pinterest_ad_account_id: state.pinterestAdAccountId, confirm_traffic_fallback: options?.confirmTraffic === true }
             : { tiktok_ad_account_id: state.tiktokAdAccountId, identity_id: state.tiktokIdentityId, identity_type: state.tiktokIdentityType };
