@@ -60,6 +60,11 @@ import { NavigationDataProvider, useNavigationData, useNavigationCache } from ".
 import { DASHBOARD_ANALYTICS_REFRESH_MS, getDashboardAnalyticsUrl } from "@/lib/dashboard-analytics-periods";
 import { isVendeoSubscriptionExpired, OPEN_SUBSCRIPTION_SECTION_EVENT, SUBSCRIPTION_EXPIRED_MODAL_EVENT } from "@/lib/subscription/ui";
 import type { DashboardTourStep } from "./dashboard/tour-steps";
+import "@/app/uiux-shell-overview.css";
+import "@/app/uiux-studio-ai.css";
+import "@/app/uiux-ads-performance.css";
+import "@/app/uiux-secondary.css";
+
 type DashboardAnalyticsResponse = { snapshot: AnalyticsData; rolling30Snapshot: AnalyticsData; periodSnapshot: AnalyticsData };
 type StoredDashboardAnalyticsResponse = { storeId: string; data: DashboardAnalyticsResponse };
 const ACTIVE_SECTION_STORAGE_KEY = "vendeo_dashboard_active_section";

@@ -1,0 +1,151 @@
+/*
+ * Vendeo Studio + Vendeo AI — couche UI/UX strictement visuelle.
+ * Import explicite à effectuer par le propriétaire du projet.
+ * Tous les styles sont scoped sous .studio-page ou .ai-page.
+ */
+
+/* Studio — hiérarchie plus nette, surfaces premium et identité Vendeo préservée. */
+.studio-page {
+  --studio-accent: #4c21f6;
+  --studio-accent-soft: #f1efff;
+  --studio-surface: #ffffff;
+  --studio-surface-muted: #f7f9fc;
+  --studio-border: #e2e8f0;
+  --studio-shadow: 0 12px 34px rgba(17, 35, 70, .07);
+  color: var(--ink, #101c36);
+}
+.studio-page .studio-head { align-items: flex-end; margin-bottom: 22px; }
+.studio-page .studio-head .eyebrow { color: var(--studio-accent); letter-spacing: .11em; }
+.studio-page .studio-head h1 { letter-spacing: -.045em; }
+.studio-page .studio-powered { background: #182b68; box-shadow: 0 5px 16px rgba(16,62,248,.12); }
+.studio-page .studio-balance { border-radius: 16px; box-shadow: 0 8px 24px rgba(16,62,248,.06); }
+.studio-page .studio-tabs { background: #f1f4ff; border: 1px solid #dce4f3; border-radius: 13px; gap: 5px; padding: 5px; }
+.studio-page .studio-tabs button { border-radius: 9px; min-height: 42px; padding-inline: 17px; transition: background-color .16s ease, color .16s ease, box-shadow .16s ease; }
+.studio-page .studio-tabs button.active { box-shadow: 0 3px 10px rgba(16,62,248,.10); }
+.studio-page .studio-product-picker,
+.studio-page .studio-form,
+.studio-page .studio-result,
+.studio-page .studio-history-section { border-radius: 17px; }
+.studio-page .studio-product-picker { padding: 15px; }
+.studio-page .studio-product-list { gap: 9px; }
+.studio-page .studio-product-list button { border-radius: 11px; min-height: 88px; transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease; }
+.studio-page .studio-product-list button:hover { border-color: #a9baf8; box-shadow: 0 5px 14px rgba(16,62,248,.07); transform: translateY(-1px); }
+.studio-page .studio-grid { align-items: start; gap: 18px; }
+.studio-page .studio-form { box-shadow: var(--studio-shadow); padding: clamp(17px, 2vw, 25px); }
+.studio-page .studio-result { box-shadow: var(--studio-shadow); }
+.studio-page .studio-field textarea,
+.studio-page .studio-field select,
+.studio-page .studio-edit-box textarea { border-radius: 11px; }
+.studio-page .studio-generate,
+.studio-page .studio-continue { min-height: 46px; }
+.studio-page .studio-history-card { border-radius: 13px; padding: 12px; transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease; }
+.studio-page .studio-history-card:hover { border-color: #bbc9f5; box-shadow: 0 7px 18px rgba(17,35,70,.07); transform: translateY(-1px); }
+.studio-page .studio-history-thumb { border-radius: 10px; }
+.studio-page .studio-empty { border-radius: 15px; }
+.studio-page .studio-result-actions { align-items: center; }
+.studio-page .studio-media { border-radius: 13px; }
+.studio-page .studio-mobile-back { min-height: 40px; }
+.studio-page .studio-mobile-choice-list { gap: 14px; }
+.studio-page .studio-mobile-choice { background: var(--studio-surface); border: 1px solid var(--studio-border); border-radius: 17px; box-shadow: 0 8px 24px rgba(17,35,70,.07); min-width: 0; overflow: hidden; transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.studio-page .studio-mobile-choice:hover { border-color: #a9baf8; box-shadow: 0 13px 30px rgba(17,35,70,.11); transform: translateY(-2px); }
+.studio-page .studio-mobile-choice-preview { background: #e9edf1; }
+.studio-page .studio-mobile-choice-footer { padding: 14px; }
+.studio-page .studio-mobile-choice-title { letter-spacing: -.02em; }
+.studio-page .studio-mobile-choice-select { border-radius: 10px; min-height: 42px; }
+.studio-page .studio-video-step { border-radius: 14px; }
+
+/* Vendeo AI — conserver les interactions, densité et composants, renforcer la composition. */
+.ai-page {
+  --ai-surface: #ffffff;
+  --ai-border: #e2e8f0;
+  --ai-accent: #103ef8;
+  border-radius: 22px;
+  box-shadow: 0 16px 44px rgba(17,35,70,.07);
+  gap: 16px;
+  padding: 18px;
+}
+.ai-page .ai-main { border: 1px solid var(--ai-border); border-radius: 17px; box-shadow: 0 8px 26px rgba(17,35,70,.055); }
+.ai-page .chat-header { min-height: 58px; padding: 12px 17px; }
+.ai-page .chat-header-avatar { background: linear-gradient(135deg,#8f2afb,#103ef8,#029bfc); box-shadow: 0 5px 13px rgba(16,62,248,.18); }
+.ai-page .chat-history-toggle { border-radius: 10px; min-height: 40px; transition: background-color .16s ease; }
+.ai-page .chat-history-toggle:hover { background: #f2f5fc; }
+.ai-page .chat-messages { gap: 20px; padding: 20px clamp(16px, 3vw, 34px) 14px; }
+.ai-page .chat-empty-hero { background: linear-gradient(145deg,#fbfcff,#f5f8ff 62%,#f1f8f4); border: 1px solid #e5ebf5; border-radius: 19px; margin: auto 0; padding: clamp(22px, 4vw, 38px); }
+.ai-page .ai-eyebrow { letter-spacing: .1em; text-transform: uppercase; }
+.ai-page .chat-empty-hero > strong { letter-spacing: -.045em; }
+.ai-page .ai-action-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 11px; margin-top: 20px; }
+.ai-page .ai-action-card { border-color: #e5eaf3; border-radius: 14px; min-height: 64px; padding: 13px; transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease; }
+.ai-page .ai-action-card:hover { border-color: #cbd7f6; box-shadow: 0 9px 22px rgba(33,50,92,.10); transform: translateY(-2px); }
+.ai-page .ai-action-icon { border-radius: 11px; height: 36px; width: 36px; }
+.ai-page .chat-chip { border: 1px solid #e4e9fb; }
+.ai-page .chat-input-form { box-shadow: 0 7px 22px rgba(17,35,70,.06); transition: border-color .16s ease, box-shadow .16s ease; }
+.ai-page .chat-input-form:focus-within { border-color: #a9baf8; box-shadow: 0 0 0 3px rgba(16,62,248,.08), 0 7px 22px rgba(17,35,70,.06); }
+.ai-page .chat-send-button { box-shadow: 0 4px 12px rgba(16,62,248,.2); transition: filter .16s ease, transform .16s ease; }
+.ai-page .chat-send-button:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+
+/* Tablette : respirations plus compactes, sans changer l'ordre des contenus. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .studio-page .studio-grid { gap: 14px; }
+  .studio-page .studio-form { padding: 17px; }
+  .studio-page .studio-mobile-choice-list { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .studio-page .studio-mobile-choice:last-child { grid-column: auto; justify-self: stretch; width: auto; }
+  .ai-page { gap: 12px; padding: 13px; }
+  .ai-page .ai-action-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+@media (max-width: 760px) {
+  .studio-page .studio-head { margin-bottom: 15px; }
+  .studio-page .studio-mobile-start { gap: 14px; }
+  .studio-page .studio-mobile-choice-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 11px; }
+  .studio-page .studio-mobile-choice:last-child { grid-column: 1 / -1; justify-self: center; width: calc((100% - 11px) / 2); }
+  .studio-page .studio-mobile-choice-footer { padding: 11px; }
+  .studio-page .studio-mobile-choice-description { min-height: 2.8em; }
+  .studio-page .studio-mobile-back { margin-bottom: 10px; }
+  .studio-page.is-open .studio-form,
+  .studio-page.is-open .studio-result { box-shadow: none; }
+  .studio-page.is-open .studio-product-picker { margin-top: 12px; }
+  .ai-page { border-radius: 0; box-shadow: none; }
+  .ai-page .chat-messages { gap: 17px; padding: 15px 14px 10px; }
+  .ai-page .chat-empty-hero { border-radius: 16px; margin: 4px 0; padding: 19px 16px; }
+  .ai-page .ai-action-grid { grid-template-columns: minmax(0,1fr); gap: 8px; margin-top: 16px; }
+  .ai-page .ai-action-card { min-height: 58px; }
+  .ai-page .chat-composer { padding-left: 12px; padding-right: 12px; }
+}
+
+/* Thème sombre : compatibilité si le thème sombre est activé hors du thème racine actuel. */
+html[data-theme="dark"] .studio-page {
+  --studio-surface: #0b1734;
+  --studio-surface-muted: #101f45;
+  --studio-border: #31427a;
+  --studio-shadow: 0 12px 34px rgba(0,0,0,.2);
+}
+html[data-theme="dark"] .studio-page .studio-mobile-choice { background: #0b1734; border-color: #31427a; }
+html[data-theme="dark"] .studio-page .studio-mobile-choice-preview { background: #12224a; }
+html[data-theme="dark"] .studio-page .studio-tabs { background: #101f45; border-color: #31427a; }
+html[data-theme="dark"] .studio-page .studio-tabs button.active { background: #172b55; }
+html[data-theme="dark"] .studio-page .studio-history-card { background: #0b1734; border-color: #31427a; }
+html[data-theme="dark"] .studio-page .studio-form,
+html[data-theme="dark"] .studio-page .studio-result,
+html[data-theme="dark"] .studio-page .studio-product-picker { border-color: #31427a; }
+html[data-theme="dark"] .ai-page { background: linear-gradient(135deg,#0b1530,#101f45 65%,#10251d); border-color: #26375f; box-shadow: 0 16px 44px rgba(0,0,0,.24); }
+html[data-theme="dark"] .ai-page .ai-main { background: #0b1734; border-color: #31427a; }
+html[data-theme="dark"] .ai-page .chat-empty-hero { background: linear-gradient(145deg,#101f45,#0c1a39 65%,#10251d); border-color: #31427a; }
+html[data-theme="dark"] .ai-page .ai-action-card { background: #101f45; border-color: #31427a; }
+html[data-theme="dark"] .ai-page .ai-action-card:hover { border-color: #6075bd; }
+html[data-theme="dark"] .ai-page .chat-history-toggle:hover { background: #172b55; }
+html[data-theme="dark"] .ai-page .chat-input-form { background: #101f45; border-color: #31427a; }
+html[data-theme="dark"] .ai-page .chat-input-form:focus-within { border-color: #7187d2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-page .studio-mobile-choice,
+  .studio-page .studio-history-card,
+  .studio-page .studio-product-list button,
+  .ai-page .ai-action-card,
+  .ai-page .chat-send-button,
+  .ai-page .chat-input-form { transition: none; }
+  .studio-page .studio-mobile-choice:hover,
+  .studio-page .studio-history-card:hover,
+  .studio-page .studio-product-list button:hover,
+  .ai-page .ai-action-card:hover,
+  .ai-page .chat-send-button:hover:not(:disabled) { transform: none; }
+}
